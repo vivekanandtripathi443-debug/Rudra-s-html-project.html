@@ -1,0 +1,2774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tank Arena</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            font-family: "Trebuchet MS", Arial, sans-serif;
+            background: #101914;
+            color: #eef4df;
+        }
+
+        * { box-sizing: border-box; }
+
+        body,
+        canvas,
+        button,
+        input,
+        label {
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html,
+        body {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
+        html {
+            overflow-y: auto;
+            overscroll-behavior-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        body {
+            width: 100%;
+            min-height: 100vh;
+            margin: 0;
+            display: grid;
+            place-items: start center;
+            padding: 24px;
+            background:
+                radial-gradient(ellipse at 50% 0%, #263d2e 0%, transparent 58%),
+                #101914;
+            overscroll-behavior-y: auto;
+            touch-action: pan-y pinch-zoom;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body.match-active {
+            touch-action: none;
+        }
+
+        body.match-active .board {
+            width: min(1200px, calc(100vw - 24px), calc((100vh - 110px) * 1.6));
+            aspect-ratio: 8 / 5;
+        }
+
+        @supports (height: 100dvh) {
+            body.match-active .board {
+                width: min(1200px, calc(100vw - 24px), calc((100dvh - 110px) * 1.6));
+            }
+        }
+
+        body.match-active canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .game {
+            width: 100%;
+            max-width: 1200px;
+            min-width: 0;
+        }
+
+        @supports (height: 100dvh) {
+            body { min-height: 100dvh; }
+            .game { width: 100%; }
+        }
+
+        header {
+            display: flex;
+            align-items: end;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 12px;
+        }
+
+        h1 {
+            margin: 0;
+            color: #c9ef74;
+            font-size: clamp(1.7rem, 5vw, 2.5rem);
+            letter-spacing: .12em;
+            text-transform: uppercase;
+        }
+
+        .subtitle {
+            margin: 5px 0 0;
+            color: #9eae9d;
+            font-size: .9rem;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            color: #cdd8c8;
+            font-size: .9rem;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .stats strong {
+            display: block;
+            margin-top: 3px;
+            color: #c9ef74;
+            font-size: 1.15rem;
+        }
+
+        .board {
+            position: relative;
+            overflow: hidden;
+            border: 2px solid #536a4c;
+            border-radius: 8px;
+            background: #29372a;
+            box-shadow: 0 18px 55px #0008, 0 0 0 5px #1a251d;
+        }
+
+        .map-badge {
+            position: absolute;
+            z-index: 1;
+            top: 10px;
+            left: 10px;
+            padding: 7px 10px;
+            border: 1px solid #ffffff55;
+            border-radius: 5px;
+            background: #182019e8;
+            color: #eef4df;
+            font-size: .82rem;
+            font-weight: 700;
+        }
+
+        .leave-button {
+            position: absolute;
+            z-index: 1;
+            top: 8px;
+            right: 8px;
+            margin: 0;
+            padding: 7px 10px;
+            border: 1px solid #e29b8f;
+            background: #793b35e8;
+            color: #fff3ef;
+            font-size: .8rem;
+        }
+
+        .leave-button:hover { background: #a64c42; }
+
+        .leave-confirm {
+            position: absolute;
+            z-index: 2;
+            top: 8px;
+            right: 8px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            max-width: calc(100% - 16px);
+            padding: 8px;
+            border: 1px solid #e29b8f;
+            border-radius: 6px;
+            background: #182019f5;
+            box-shadow: 0 4px 16px #000b;
+        }
+
+        .leave-confirm[hidden] { display: none; }
+        .leave-confirm span { flex-basis: 100%; color: #fff3ef; font-size: .82rem; }
+        .leave-confirm button { margin: 0; padding: 6px 10px; font-size: .78rem; }
+        .leave-confirm .confirm-leave { background: #a7473c; color: white; }
+
+        .lobby {
+            width: 100%;
+            min-width: 0;
+            display: grid;
+            place-items: center;
+            padding: clamp(18px, 3vw, 32px);
+            border: 2px solid #536a4c;
+            border-radius: 8px;
+            background:
+                radial-gradient(ellipse at 50% 35%, #344a34 0%, transparent 65%),
+                linear-gradient(145deg, #1d2b20, #101914);
+            box-shadow: 0 18px 55px #0008, 0 0 0 5px #1a251d;
+        }
+
+        .lobby[hidden], .board[hidden], .help[hidden], .stats[hidden] { display: none; }
+
+        .lobby-card {
+            width: min(100%, 1000px);
+            min-width: 0;
+            max-width: 100%;
+            text-align: center;
+        }
+        .season-label { margin: 0 0 8px; color: #a7b5a2; font-size: .8rem; letter-spacing: .14em; }
+        .lobby h2 {
+            margin: 0;
+            color: #c9ef74;
+            font-size: clamp(1.7rem, 5vw, 2.8rem);
+            letter-spacing: .1em;
+        }
+        .lobby-message { min-height: 1.5em; margin: 8px 0 20px; color: #cdd8c8; }
+        .notification {
+            position: fixed;
+            z-index: 10;
+            top: 18px;
+            left: 50%;
+            max-width: calc(100vw - 28px);
+            padding: 12px 20px;
+            transform: translateX(-50%);
+            border: 1px solid #f3a295;
+            border-radius: 6px;
+            background: #793b35;
+            box-shadow: 0 6px 24px #000b;
+            color: #fff3ef;
+            font-weight: 700;
+            text-align: center;
+        }
+        .notification[hidden] { display: none; }
+        .map-picker { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 0 0 16px; color: #cdd8c8; }
+        .map-picker select {
+            min-width: 180px;
+            padding: 8px 10px;
+            border: 1px solid #52634f;
+            border-radius: 5px;
+            background: #202b21;
+            color: #eef4df;
+            font: inherit;
+        }
+        .match-result-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+        .match-result-actions button { margin: 0; }
+        .lobby-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0 0 20px; }
+        .lobby-stat { padding: 14px 8px; border: 1px solid #52634f; border-radius: 6px; background: #10191488; }
+        .lobby-stat span, .lobby-stat small { display: block; color: #a7b5a2; }
+        .lobby-stat strong { display: block; margin: 5px 0; color: #c9ef74; font-size: clamp(1.1rem, 3vw, 1.7rem); }
+        .lobby-stat small { font-size: .78rem; }
+        .season-note { margin: 15px 0 0; color: #879687; font-size: .78rem; }
+        .workshop {
+            width: 100%;
+            min-width: 0;
+            margin: 20px 0 16px;
+            text-align: left;
+            overflow-wrap: anywhere;
+        }
+        .workshop h3 { margin: 18px 0 8px; color: #c9ef74; font-size: 1.05rem; letter-spacing: .06em; }
+        .workshop-note { margin: 0 0 10px; color: #9eae9d; font-size: .82rem; }
+        .upgrade-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+        .upgrade-card, .skin-card {
+            min-width: 0;
+            padding: 10px;
+            border: 1px solid #52634f;
+            border-radius: 6px;
+            background: #101914aa;
+        }
+        .upgrade-card strong, .skin-card strong { display: block; color: #e2ebd8; }
+        .upgrade-card small, .skin-card small { display: block; min-height: 2.2em; margin-top: 5px; color: #a7b5a2; }
+        .upgrade-card .shop-button { margin-top: 9px; }
+        .skin-grid, .skill-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+        .skin-card, .skill-card { padding: 8px; text-align: center; }
+        .skin-preview {
+            display: grid;
+            place-items: center;
+            height: 42px;
+            margin-bottom: 6px;
+            border-radius: 4px;
+            background: #202b21;
+        }
+        .skin-preview span {
+            width: 36px;
+            height: 18px;
+            border: 4px solid var(--track-color);
+            border-radius: 5px;
+            background: var(--skin-color);
+            box-shadow: 0 0 0 1px #0008;
+        }
+        .skin-card small { min-height: 1.2em; }
+        .skill-card small { min-height: 3.4em; }
+        .shop-button {
+            width: 100%;
+            min-height: 34px;
+            margin-top: 7px;
+            padding: 6px 8px;
+            font-size: .8rem;
+        }
+        .shop-button:disabled { background: #60705a; color: #d3ddce; cursor: default; }
+        .reset-shop-button {
+            width: 100%;
+            margin-top: 12px;
+            background: #75443c;
+            border-color: #a66c5e;
+        }
+        .reset-shop-button:hover {
+            background: #8c5147;
+        }
+
+        button {
+            max-width: 100%;
+            overflow-wrap: anywhere;
+        }
+
+        .match-size-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: min(1200px, calc(100vw - 24px));
+            margin-top: 10px;
+            padding: 8px 12px;
+            border: 1px solid #52634f;
+            border-radius: 6px;
+            background: #101914cc;
+            color: #cdd8c8;
+            font-size: .82rem;
+        }
+        .match-size-control[hidden] { display: none; }
+        .match-size-control label { flex: 0 0 auto; font-weight: 700; }
+        .match-size-control input {
+            width: 100%;
+            min-width: 80px;
+            accent-color: #c9ef74;
+            cursor: pointer;
+            touch-action: pan-x;
+        }
+        .match-size-control output {
+            flex: 0 0 48px;
+            color: #c9ef74;
+            text-align: right;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            image-rendering: pixelated;
+            touch-action: none;
+        }
+
+        .device-badge {
+            display: inline-block;
+            margin: 8px 0 0;
+            padding: 5px 9px;
+            border: 1px solid #52634f;
+            border-radius: 999px;
+            color: #b9c7b4;
+            font-size: .72rem;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+        }
+
+        .touch-controls {
+            position: absolute;
+            z-index: 4;
+            inset: 0;
+            pointer-events: none;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        .touch-controls[hidden] { display: none; }
+
+        .joystick {
+            position: absolute;
+            left: 18px;
+            bottom: 34px;
+            width: 132px;
+            height: 132px;
+            border: 2px solid #eef4df66;
+            border-radius: 50%;
+            background: #10191499;
+            pointer-events: auto;
+        }
+
+        .joystick-knob {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 56px;
+            height: 56px;
+            transform: translate(-50%, -50%);
+            border: 2px solid #c9ef74;
+            border-radius: 50%;
+            background: #c9ef74cc;
+            box-shadow: 0 3px 12px #0009;
+        }
+
+        .aim-joystick {
+            left: auto;
+            right: 18px;
+            border-color: #78b9ff99;
+        }
+
+        .aim-joystick .joystick-knob {
+            border-color: #78b9ff;
+            background: #78b9ffcc;
+        }
+
+        .touch-special-button {
+            position: absolute;
+            z-index: 5;
+            right: 168px;
+            bottom: 34px;
+            width: 60px;
+            height: 60px;
+            margin: 0;
+            padding: 0;
+            border: 2px solid #78b9ff99;
+            border-radius: 50%;
+            background: #4d84bd;
+            color: white;
+            pointer-events: auto;
+            font-size: 28px;
+            line-height: 1;
+        }
+
+        .touch-action-buttons {
+            position: absolute;
+            right: 18px;
+            bottom: 18px;
+            display: flex;
+            align-items: end;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .touch-action-buttons button {
+            width: 64px;
+            height: 64px;
+            margin: 0;
+            padding: 0;
+            border: 2px solid #eef4df66;
+            border-radius: 50%;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .touch-action-buttons .touch-special {
+            width: 54px;
+            height: 54px;
+            border-color: #78b9ff99;
+            background: #4d84bd;
+            color: white;
+        }
+
+        .orientation-notice {
+            position: fixed;
+            z-index: 20;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            background: #101914;
+            text-align: center;
+        }
+
+        .orientation-notice[hidden] { display: none; }
+        .orientation-notice strong { display: block; color: #c9ef74; font-size: 1.5rem; }
+        .orientation-notice span { display: block; margin-top: 8px; color: #cdd8c8; }
+
+        button {
+            justify-self: center;
+            margin-top: 6px;
+            padding: 11px 22px;
+            border: 0;
+            border-radius: 5px;
+            background: #c9ef74;
+            color: #172116;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button:hover { background: #dcff8b; }
+        button:disabled { background: #60705a; color: #d3ddce; cursor: default; }
+        button:disabled:hover { background: #60705a; }
+        button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+
+        .help {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 13px;
+            color: #a7b5a2;
+            font-size: .88rem;
+        }
+
+        kbd {
+            padding: 2px 6px;
+            border: 1px solid #52634f;
+            border-radius: 4px;
+            background: #202b21;
+            color: #e5eddc;
+            font: inherit;
+        }
+
+        @media (max-width: 580px) {
+            body { width: 100%; padding: 10px; }
+            .game { width: calc(100vw - 20px); max-width: 100%; }
+            header { width: 100%; align-items: start; flex-direction: column; }
+            h1 { max-width: 100%; font-size: clamp(1.35rem, 8vw, 2rem); }
+            .stats {
+                display: grid;
+                width: 100%;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 5px;
+                text-align: left;
+                font-size: clamp(.65rem, 2.7vw, .85rem);
+            }
+            .stats > div { min-width: 0; }
+            .stats strong { font-size: clamp(.85rem, 3.8vw, 1.1rem); }
+            .lobby, .lobby-card, .map-picker { max-width: 100%; }
+            .lobby { padding: 14px 10px; }
+            .map-picker { flex-wrap: wrap; }
+            .map-picker select { max-width: 100%; min-width: 150px; }
+            .board { width: 100%; max-width: 100%; }
+            .help { flex-direction: column; }
+            .lobby-stats { gap: 6px; }
+            .lobby-stat { padding: 10px 4px; }
+            .lobby-message { margin-bottom: 12px; }
+            .workshop, .upgrade-grid, .skin-grid, .skill-grid { width: 100%; max-width: 100%; }
+            .upgrade-grid { grid-template-columns: 1fr; }
+            .skin-grid, .skill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .upgrade-card, .skin-card, .skill-card, .shop-button, .reset-shop-button {
+                min-width: 0;
+                max-width: 100%;
+            }
+        }
+
+        @media (min-width: 581px) and (max-width: 900px) {
+            body { width: 100%; padding: 12px; }
+            .game { width: calc(100vw - 24px); max-width: 1200px; }
+            .lobby, .board { width: 100%; max-width: 100%; }
+            .upgrade-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .skin-grid, .skill-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+
+        @media (max-height: 520px) and (orientation: landscape) {
+            body { width: 100%; padding: 6px; }
+            .game { width: calc(100vw - 12px); max-width: 1200px; }
+            header { align-items: start; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+            .subtitle { display: none; }
+            .stats {
+                display: grid;
+                width: 100%;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 4px;
+                text-align: left;
+                font-size: .72rem;
+            }
+            .stats > div { min-width: 0; }
+            .stats strong { font-size: .85rem; }
+            .help { flex-direction: row; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: .72rem; }
+            .joystick { left: 10px; bottom: 24px; width: 112px; height: 112px; }
+            .joystick-knob { width: 48px; height: 48px; }
+            .aim-joystick { left: auto; right: 10px; }
+            .touch-special-button { right: 132px; bottom: 24px; width: 54px; height: 54px; }
+            .touch-action-buttons { right: 10px; bottom: 10px; }
+            .touch-action-buttons button { width: 58px; height: 58px; }
+            .touch-action-buttons .touch-special { width: 48px; height: 48px; }
+        }
+
+        @supports (height: 100dvh) {
+            @media (max-height: 520px) and (orientation: landscape) {
+                .game { width: calc(100dvw - 12px); max-width: 1200px; }
+            }
+        }
+
+        @media (orientation: landscape) {
+            html[data-device="mobile"] body.match-active,
+            html[data-device="tablet"] body.match-active {
+                width: 100%;
+                min-height: 100vh;
+                height: 100dvh;
+                padding: 0;
+                overflow: hidden;
+                overscroll-behavior: none;
+                touch-action: none;
+                -webkit-user-select: none;
+                user-select: none;
+                display: grid;
+                place-items: center;
+            }
+
+            html[data-device="mobile"] body.match-active .game,
+            html[data-device="tablet"] body.match-active .game {
+                width: 100vw;
+                max-width: none;
+                height: 100dvh;
+                display: grid;
+                place-items: center;
+            }
+
+            html[data-device="mobile"] body.match-active header,
+            html[data-device="tablet"] body.match-active header {
+                position: fixed;
+                z-index: 6;
+                top: 6px;
+                left: 50%;
+                width: auto;
+                margin: 0;
+                transform: translateX(-50%);
+                pointer-events: none;
+            }
+
+            html[data-device="mobile"] body.match-active header > div:first-child,
+            html[data-device="tablet"] body.match-active header > div:first-child,
+            html[data-device="mobile"] body.match-active .help,
+            html[data-device="tablet"] body.match-active .help {
+                display: none;
+            }
+
+            html[data-device="mobile"] body.match-active .stats,
+            html[data-device="tablet"] body.match-active .stats {
+                width: 420px;
+                max-width: calc(100vw - 260px);
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                padding: 4px 8px;
+                border-radius: 6px;
+                background: #101914cc;
+                font-size: .68rem;
+            }
+
+            html[data-device="mobile"] body.match-active .stats strong,
+            html[data-device="tablet"] body.match-active .stats strong {
+                display: inline;
+                margin-left: 3px;
+                font-size: .78rem;
+            }
+
+            html[data-device="mobile"] body.match-active .board,
+            html[data-device="tablet"] body.match-active .board {
+                width: min(100vw, calc(100dvh * 1.6));
+                height: min(100dvh, calc(100vw / 1.6));
+                max-width: none;
+                border: 0;
+                border-radius: 0;
+                box-shadow: none;
+            }
+
+            html[data-device="mobile"] body.match-active canvas,
+            html[data-device="tablet"] body.match-active canvas {
+                width: 100%;
+                height: 100%;
+                object-fit: fill;
+            }
+
+            html[data-device="mobile"] body.match-active .match-size-control,
+            html[data-device="tablet"] body.match-active .match-size-control {
+                position: fixed;
+                z-index: 7;
+                bottom: 8px;
+                left: 50%;
+                width: min(360px, calc(100vw - 180px));
+                margin: 0;
+                transform: translateX(-50%);
+                padding: 5px 8px;
+                background: #101914e8;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="orientation-notice" id="orientationNotice" hidden>
+        <div><strong>Rotate to landscape</strong><span>Tank Arena plays best sideways.</span></div>
+    </div>
+    <main class="game">
+        <div class="notification" id="notification" role="alert" aria-live="assertive" hidden></div>
+        <header>
+            <div>
+                <h1>Tank Arena</h1>
+                <p class="subtitle">Explore a vast arena. Outlast the enemy tanks.</p>
+                <span class="device-badge" id="deviceBadge">Detecting device</span>
+            </div>
+            <div class="stats" id="stats" aria-live="polite" hidden>
+                <div>HP<strong id="health">150</strong></div>
+                <div>SCORE<strong id="score">0</strong></div>
+                <div>ENEMIES<strong id="enemyCount">40</strong></div>
+                <div>SPECIAL<strong id="special">READY</strong></div>
+            </div>
+        </header>
+        <section class="lobby" id="lobby">
+            <div class="lobby-card">
+                <p class="season-label" id="seasonLabel">RANKED SEASON</p>
+                <h2>Command Lobby</h2>
+                <p class="lobby-message" id="lobbyMessage" aria-live="polite">Your profile is ready. Deploy when you are.</p>
+                <label class="map-picker" for="mapSelect">
+                    <span>Choose map</span>
+                    <select id="mapSelect">
+                        <option value="random">Random</option>
+                        <option value="desert">Desert</option>
+                        <option value="forest">Forest</option>
+                        <option value="town">Town</option>
+                        <option value="openArena">Open Arena</option>
+                    </select>
+                </label>
+                <div class="lobby-stats">
+                    <div class="lobby-stat"><span>RANK</span><strong id="lobbyRank">Bronze</strong><small id="rankPoints">0 RP</small></div>
+                    <div class="lobby-stat"><span>LEVEL</span><strong id="lobbyLevel">1</strong><small id="xpProgress">0 / 10 XP</small></div>
+                    <div class="lobby-stat"><span>COINS</span><strong id="lobbyCoins">0</strong><small>1 coin + 10 XP per kill</small></div>
+                </div>
+                <button id="startMatch" type="button">Start Match</button>
+                <section class="workshop" aria-label="Tank workshop">
+                    <h3>Tank Upgrades</h3>
+                    <div class="upgrade-grid" id="upgradeShop"></div>
+                    <p class="workshop-note">Earn 1 coin and 10 XP per kill by default. Upgrade Coin Boost and XP Boost to earn more.</p>
+                    <h3>Tank Skins</h3>
+                    <p class="workshop-note">Buy skins with coins, then equip one before your next match.</p>
+                    <div class="skin-grid" id="skinShop"></div>
+                    <h3>Special Skills</h3>
+                    <p class="workshop-note">Equip a skill and press E in a match. Shockwave is unlocked; buy the rest with coins.</p>
+                    <div class="skill-grid" id="skillShop"></div>
+                    <p class="workshop-note"><strong>Warning:</strong> This button will reset all your skins and special skills.</p>
+                    <button class="reset-shop-button" id="resetShop" type="button">Reset Skins &amp; Special Skills</button>
+                </section>
+                <p class="season-note">Rank resets at the start of each calendar month. Levels and coins never reset. Enemies scale with rank and level.</p>
+            </div>
+        </section>
+        <section class="lobby" id="matchResult" aria-labelledby="matchResultTitle" hidden>
+            <div class="lobby-card">
+                <h2 id="matchResultTitle">Match Over</h2>
+                <p class="lobby-message" id="matchResultMessage" aria-live="polite"></p>
+                <div class="match-result-actions">
+                    <button id="retryMatch" type="button">Retry</button>
+                    <button id="returnToLobby" type="button">Lobby</button>
+                </div>
+            </div>
+        </section>
+        <div class="board" id="board" hidden>
+            <canvas id="arena" width="1200" height="750" aria-label="Tank battle arena"></canvas>
+            <div class="map-badge" id="mapBadge" aria-live="polite"></div>
+            <div class="touch-controls" id="touchControls" hidden>
+                <div class="joystick" id="joystick" aria-label="Move tank">
+                    <div class="joystick-knob" id="joystickKnob"></div>
+                </div>
+                <div class="joystick aim-joystick" id="aimJoystick" aria-label="Aim and fire">
+                    <div class="joystick-knob" id="aimJoystickKnob"></div>
+                </div>
+                <button class="touch-special-button" id="touchSpecial" type="button" aria-label="Use special skill">💥</button>
+            </div>
+            <button id="leaveMatch" class="leave-button" type="button">Leave Match</button>
+            <div class="leave-confirm" id="leaveConfirm" role="group" aria-labelledby="leaveQuestion" hidden>
+                <span id="leaveQuestion" aria-live="assertive">After leaving this game, you are unable to play for 5 seconds.</span>
+                <button id="stayMatch" type="button">Stay</button>
+                <button id="confirmLeaveMatch" class="confirm-leave" type="button">Leave</button>
+            </div>
+        </div>
+        <div class="help" id="controls" hidden>
+            <span>Move: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+            <span>Aim: <span id="aimMode">auto-lock nearest target</span> · <kbd>M</kbd> toggles mouse aim · <kbd>T</kbd> returns to auto</span>
+            <span>Grass hides tanks · <kbd>E</kbd> use equipped skill · Fire: mouse click or <kbd>Space</kbd></span>
+            <span>Passive repair: 1 HP per second</span>
+        </div>
+        <div class="match-size-control" id="matchSizeControl" hidden>
+            <label for="matchSize">Match size</label>
+            <input id="matchSize" type="range" min="50" max="100" value="100" step="1" aria-label="Adjust match size">
+            <output id="matchSizeValue" for="matchSize">100%</output>
+        </div>
+    </main>
+    <script>
+        (() => {
+            const canvas = document.getElementById("arena");
+            const ctx = canvas.getContext("2d");
+            const board = document.getElementById("board");
+            const mapSelect = document.getElementById("mapSelect");
+            const mapBadge = document.getElementById("mapBadge");
+            const leaveConfirm = document.getElementById("leaveConfirm");
+            const leaveMatchButton = document.getElementById("leaveMatch");
+            const stayMatchButton = document.getElementById("stayMatch");
+            const startMatchButton = document.getElementById("startMatch");
+            const lobby = document.getElementById("lobby");
+            const matchResult = document.getElementById("matchResult");
+            const notification = document.getElementById("notification");
+            const matchResultTitle = document.getElementById("matchResultTitle");
+            const matchResultMessage = document.getElementById("matchResultMessage");
+            const retryMatchButton = document.getElementById("retryMatch");
+            const returnToLobbyButton = document.getElementById("returnToLobby");
+            const controls = document.getElementById("controls");
+            const matchSizeControl = document.getElementById("matchSizeControl");
+            const matchSizeInput = document.getElementById("matchSize");
+            const matchSizeValue = document.getElementById("matchSizeValue");
+            const deviceBadge = document.getElementById("deviceBadge");
+            const orientationNotice = document.getElementById("orientationNotice");
+            const touchControls = document.getElementById("touchControls");
+            const joystick = document.getElementById("joystick");
+            const joystickKnob = document.getElementById("joystickKnob");
+            const aimJoystick = document.getElementById("aimJoystick");
+            const aimJoystickKnob = document.getElementById("aimJoystickKnob");
+            const touchSpecial = document.getElementById("touchSpecial");
+            const stats = document.getElementById("stats");
+            const healthLabel = document.getElementById("health");
+            const scoreLabel = document.getElementById("score");
+            const enemyCountLabel = document.getElementById("enemyCount");
+            const specialLabel = document.getElementById("special");
+            const aimModeLabel = document.getElementById("aimMode");
+            const lobbyMessage = document.getElementById("lobbyMessage");
+            const seasonLabel = document.getElementById("seasonLabel");
+            const lobbyRank = document.getElementById("lobbyRank");
+            const rankPointsLabel = document.getElementById("rankPoints");
+            const lobbyLevel = document.getElementById("lobbyLevel");
+            const xpProgress = document.getElementById("xpProgress");
+            const lobbyCoins = document.getElementById("lobbyCoins");
+            const upgradeShop = document.getElementById("upgradeShop");
+            const skinShop = document.getElementById("skinShop");
+            const skillShop = document.getElementById("skillShop");
+            const keys = new Set();
+            let touchMoveX = 0;
+            let touchMoveY = 0;
+            let joystickPointerId = null;
+            let aimJoystickPointerId = null;
+            let touchAimX = 0;
+            let touchAimY = 0;
+            const profileStorageKey = "tankArenaProfileV1";
+            const leaveCooldownStorageKey = "tankArenaLeaveCooldownUntilV1";
+            const savedLeaveCooldown = Number(localStorage.getItem(leaveCooldownStorageKey));
+            let leaveCooldownUntil = Number.isFinite(savedLeaveCooldown) ? savedLeaveCooldown : 0;
+            let lastDisplayedCooldown = -1;
+            const maxLevel = 100;
+            const tankSkins = [
+                { id: "olive", name: "Field Olive", price: 0, color: "#b8dd62", track: "#526b39" },
+                { id: "crimson", name: "Crimson", price: 30, color: "#ed4b56", track: "#762d35" },
+                { id: "cobalt", name: "Cobalt", price: 50, color: "#4b8ff0", track: "#264c80" },
+                { id: "desert", name: "Desert Sand", price: 70, color: "#d9b66f", track: "#78603d" },
+                { id: "arctic", name: "Arctic", price: 90, color: "#bfe8e8", track: "#58777c" },
+                { id: "neon", name: "Neon Lime", price: 110, color: "#83f04b", track: "#396b2b" },
+                { id: "violet", name: "Violet", price: 130, color: "#a86be8", track: "#593a78" },
+                { id: "copper", name: "Copper", price: 150, color: "#d77d4b", track: "#75452e" },
+                { id: "shadow", name: "Shadow", price: 170, color: "#68717d", track: "#323941" },
+                { id: "jungle", name: "Jungle Camo", price: 190, color: "#62864b", track: "#34482d" },
+                { id: "ember", name: "Ember", price: 220, color: "#ff733e", track: "#81391f" },
+                { id: "rose", name: "Rose", price: 250, color: "#ed78a5", track: "#82445d" },
+                { id: "gold", name: "Gold", price: 280, color: "#f0cc42", track: "#826c27" },
+                { id: "teal", name: "Teal", price: 310, color: "#36c5b5", track: "#24665f" },
+                { id: "pearl", name: "Pearl", price: 340, color: "#e8e9df", track: "#777b76" },
+                { id: "plasma", name: "Plasma", price: 380, color: "#48e4e9", track: "#267579" },
+                { id: "midnight", name: "Midnight", price: 420, color: "#3d4c91", track: "#22294f" },
+                { id: "toxic", name: "Toxic", price: 460, color: "#c2ee35", track: "#65751c" },
+                { id: "royal", name: "Royal", price: 500, color: "#df4bd7", track: "#70266b" },
+                { id: "storm", name: "Storm", price: 550, color: "#99a9b5", track: "#4d5963" }
+            ];
+            const specialSkills = [
+                { id: "shockwave", name: "Shockwave", emoji: "💥", price: 0, description: "Damage nearby enemies through grass." },
+                { id: "rocketVolley", name: "Rocket Volley", emoji: "🚀", price: 70, description: "Fire a wide, damaging volley of rockets." },
+                { id: "repairPulse", name: "Repair Pulse", emoji: "❤️", price: 90, description: "Restore 55 HP, up to your maximum." },
+                { id: "shield", name: "Shield", emoji: "🛡️", price: 120, description: "Reduce incoming damage for 8 seconds. 15-second cooldown." },
+                { id: "emp", name: "EMP Blast", emoji: "⚡", price: 150, description: "Damage and stun enemies in a large area." },
+                { id: "minefield", name: "Minefield", emoji: "💣", price: 180, description: "Plant five mines that remain active until an enemy touches them." },
+                { id: "rapidFire", name: "Rapid Fire", emoji: "🔥", price: 210, description: "Fire your cannons faster for 7 seconds. 15-second cooldown." },
+                { id: "railgun", name: "Railgun", emoji: "🎯", price: 240, description: "Fire a high-damage shot that pierces enemies." },
+                { id: "flameWave", name: "Flame Wave", emoji: "🌊", price: 280, description: "Damage enemies in a forward-facing cone." },
+                { id: "camouflage", name: "Camouflage", emoji: "🥷", price: 320, description: "Hide from enemy targeting for 10 seconds. 20-second cooldown." }
+            ];
+            const enemySpecialSkills = ["shockwave", "repairPulse", "shield", "emp", "rapidFire", "railgun", "flameWave"];
+            const upgradeCosts = {
+                damage: [30, 60, 100, 160, 240],
+                health: [30, 50, 80, 120, 180, 260, 360, 480, 620, 780],
+                cannons: [60, 120, 200, 300],
+                specialDamage: [40, 80, 140, 200, 300],
+                speed: [40, 80, 140, 200, 300],
+                coinBoost: [60, 120, 200, 300, 450],
+                xpBoost: [60, 120, 200, 300, 450],
+                fireRate: Array.from({ length: 30 }, (_, level) => 10 + level * 10),
+                accuracy: Array.from({ length: 10 }, (_, level) => 200 + level * 100)
+            };
+            const upgradeLabels = {
+                damage: "Shell Damage",
+                health: "Tank Health",
+                cannons: "Cannon Count",
+                specialDamage: "Special Skill Damage",
+                speed: "Tank Speed",
+                coinBoost: "Coin Boost",
+                xpBoost: "XP Boost",
+                fireRate: "Tank Fire Rate",
+                accuracy: "Auto-Aim Accuracy"
+            };
+            const rankTiers = [
+                { name: "Bronze", points: 0 },
+                { name: "Silver", points: 100 },
+                { name: "Gold", points: 300 },
+                { name: "Platinum", points: 600 },
+                { name: "Diamond", points: 1000 },
+                { name: "Master", points: 1500 },
+                { name: "Legend", points: 2200 }
+            ];
+            const width = canvas.width;
+            const height = canvas.height;
+            const worldWidth = width * 3;
+            const worldHeight = height * 3;
+            const camera = { x: 0, y: 0 };
+            const mapLayouts = {
+                desert: {
+                    id: "desert", label: "Desert", ground: "#c5a36d", grid: "#46351d20",
+                    walls: [
+                        { x: 300, y: 260, w: 145, h: 90, type: "rock" },
+                        { x: 850, y: 510, w: 110, h: 85, type: "rock" },
+                        { x: 1350, y: 290, w: 160, h: 95, type: "rock" },
+                        { x: 2100, y: 390, w: 125, h: 100, type: "rock" },
+                        { x: 2860, y: 250, w: 170, h: 100, type: "rock" },
+                        { x: 520, y: 880, w: 125, h: 95, type: "rock" },
+                        { x: 1120, y: 760, w: 150, h: 110, type: "rock" },
+                        { x: 2380, y: 850, w: 150, h: 105, type: "rock" },
+                        { x: 3180, y: 900, w: 135, h: 100, type: "rock" },
+                        { x: 320, y: 1570, w: 150, h: 95, type: "rock" },
+                        { x: 1000, y: 1780, w: 130, h: 100, type: "rock" },
+                        { x: 1530, y: 1490, w: 170, h: 100, type: "rock" },
+                        { x: 2200, y: 1770, w: 130, h: 100, type: "rock" },
+                        { x: 3000, y: 1560, w: 160, h: 105, type: "rock" }
+                    ],
+                    grass: []
+                },
+                forest: {
+                    id: "forest", label: "Forest", ground: "#304b34", grid: "#d9f0d20c",
+                    walls: [
+                        { x: 350, y: 300, w: 70, h: 75, type: "tree" },
+                        { x: 720, y: 520, w: 70, h: 75, type: "tree" },
+                        { x: 1050, y: 320, w: 70, h: 75, type: "tree" },
+                        { x: 1420, y: 540, w: 70, h: 75, type: "tree" },
+                        { x: 1900, y: 300, w: 70, h: 75, type: "tree" },
+                        { x: 2350, y: 510, w: 70, h: 75, type: "tree" },
+                        { x: 2800, y: 300, w: 70, h: 75, type: "tree" },
+                        { x: 3220, y: 540, w: 70, h: 75, type: "tree" },
+                        { x: 420, y: 960, w: 70, h: 75, type: "tree" },
+                        { x: 1020, y: 1250, w: 70, h: 75, type: "tree" },
+                        { x: 1550, y: 930, w: 70, h: 75, type: "tree" },
+                        { x: 2180, y: 1280, w: 70, h: 75, type: "tree" },
+                        { x: 2780, y: 990, w: 70, h: 75, type: "tree" },
+                        { x: 3250, y: 1240, w: 70, h: 75, type: "tree" },
+                        { x: 500, y: 1740, w: 70, h: 75, type: "tree" },
+                        { x: 1190, y: 1850, w: 70, h: 75, type: "tree" },
+                        { x: 1850, y: 1740, w: 70, h: 75, type: "tree" },
+                        { x: 2490, y: 1840, w: 70, h: 75, type: "tree" },
+                        { x: 3100, y: 1680, w: 70, h: 75, type: "tree" }
+                    ],
+                    grass: [
+                        { x: 180, y: 620, w: 210, h: 150 }, { x: 620, y: 1150, w: 220, h: 150 },
+                        { x: 1260, y: 1350, w: 230, h: 170 }, { x: 1940, y: 650, w: 220, h: 150 },
+                        { x: 2580, y: 1320, w: 230, h: 160 }, { x: 3000, y: 650, w: 200, h: 150 },
+                        { x: 700, y: 1950, w: 210, h: 130 }, { x: 2180, y: 1940, w: 230, h: 140 }
+                    ]
+                },
+                town: {
+                    id: "town", label: "Town", ground: "#5b605e", grid: "#ffffff12",
+                    walls: [
+                        { x: 220, y: 170, w: 220, h: 180, type: "building" },
+                        { x: 620, y: 430, w: 260, h: 190, type: "building" },
+                        { x: 1050, y: 170, w: 260, h: 200, type: "building" },
+                        { x: 1400, y: 560, w: 220, h: 190, type: "building" },
+                        { x: 2070, y: 180, w: 260, h: 190, type: "building" },
+                        { x: 2500, y: 450, w: 250, h: 210, type: "building" },
+                        { x: 3000, y: 180, w: 240, h: 190, type: "building" },
+                        { x: 300, y: 820, w: 240, h: 190, type: "building" },
+                        { x: 900, y: 920, w: 250, h: 190, type: "building" },
+                        { x: 210, y: 1430, w: 250, h: 200, type: "building" },
+                        { x: 680, y: 1770, w: 260, h: 180, type: "building" },
+                        { x: 1170, y: 1500, w: 260, h: 210, type: "building" },
+                        { x: 2150, y: 1510, w: 260, h: 200, type: "building" },
+                        { x: 2640, y: 1780, w: 260, h: 180, type: "building" },
+                        { x: 3100, y: 1400, w: 230, h: 200, type: "building" }
+                    ],
+                    grass: []
+                },
+                openArena: {
+                    id: "openArena", label: "Open Arena", ground: "#526143", grid: "#ffffff16",
+                    walls: [],
+                    grass: []
+                }
+            };
+            const randomMapKeys = ["desert", "forest", "town", "openArena"];
+            let currentMap = mapLayouts.openArena;
+            let arenaWalls = currentMap.walls;
+            let grassPatches = currentMap.grass;
+            let player;
+            let enemies;
+            let bullets;
+            let score;
+            let matchKills;
+            let matchCoinsEarned;
+            let matchRankPointsEarned;
+            let mode = "lobby";
+            let profile;
+            let playerTarget = null;
+            let lastTime = 0;
+            let notificationTimeoutId;
+            let mouseAimActive = false;
+            let specialCooldown = 0;
+            let specialFlash = 0;
+            let shieldTimer = 0;
+            let camouflageTimer = 0;
+            let rapidFireTimer = 0;
+            let mines = [];
+
+            function currentSeason() {
+                const now = new Date();
+                return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+            }
+
+            function xpRequired(level) {
+                return 10n << BigInt(level - 1);
+            }
+
+            function validUpgradeLevel(value, maximum) {
+                const level = Number(value);
+                return Number.isFinite(level) ? Math.max(0, Math.min(maximum, Math.floor(level))) : 0;
+            }
+
+            function loadProfile() {
+                const savedText = localStorage.getItem(profileStorageKey);
+                let saved = {};
+                if (savedText) {
+                    try {
+                        const parsed = JSON.parse(savedText);
+                        if (parsed && typeof parsed === "object") saved = parsed;
+                    } catch (error) {
+                        if (!(error instanceof SyntaxError)) throw error;
+                        console.error("Saved tank profile is invalid; starting a new profile.", error);
+                    }
+                }
+
+                const savedUpgrades = saved.upgrades && typeof saved.upgrades === "object" ? saved.upgrades : {};
+                const ownedSkins = Array.isArray(saved.ownedSkins)
+                    ? Array.from(new Set(saved.ownedSkins.filter(id => tankSkins.some(skin => skin.id === id))))
+                    : [];
+                if (!ownedSkins.includes(tankSkins[0].id)) ownedSkins.push(tankSkins[0].id);
+                const ownedSkills = Array.isArray(saved.ownedSkills)
+                    ? Array.from(new Set(saved.ownedSkills.filter(id => specialSkills.some(skill => skill.id === id))))
+                    : [];
+                if (!ownedSkills.includes(specialSkills[0].id)) ownedSkills.push(specialSkills[0].id);
+                const rankSeason = currentSeason();
+                const savedSeason = typeof saved.season === "string" ? saved.season : rankSeason;
+                const selectedSkin = savedSeason === rankSeason && ownedSkins.includes(saved.selectedSkin)
+                    ? saved.selectedSkin
+                    : tankSkins[0].id;
+                const selectedSkill = savedSeason === rankSeason && ownedSkills.includes(saved.selectedSkill)
+                    ? saved.selectedSkill
+                    : specialSkills[0].id;
+                const level = Math.min(maxLevel, Math.max(1, Math.floor(Number(saved.level) || 1)));
+                let xp = 0n;
+                if (typeof saved.xp === "string") {
+                    try {
+                        xp = BigInt(saved.xp);
+                    } catch (error) {
+                        if (!(error instanceof SyntaxError)) throw error;
+                        console.error("Saved XP is invalid; starting this level's progress over.", error);
+                    }
+                }
+                const loaded = {
+                    level,
+                    xp: xp >= xpRequired(level) ? xp % xpRequired(level) : xp,
+                    coins: Math.max(0, Math.floor(Number(saved.coins) || 0)),
+                    rankPoints: savedSeason === rankSeason
+                        ? Math.max(0, Math.floor(Number(saved.rankPoints) || 0))
+                        : 0,
+                    season: savedSeason,
+                    ownedSkins,
+                    selectedSkin,
+                    ownedSkills,
+                    selectedSkill,
+                    upgrades: {
+                        damage: validUpgradeLevel(savedUpgrades.damage, upgradeCosts.damage.length),
+                        health: validUpgradeLevel(savedUpgrades.health, upgradeCosts.health.length),
+                        cannons: validUpgradeLevel(savedUpgrades.cannons, upgradeCosts.cannons.length),
+                        specialDamage: validUpgradeLevel(savedUpgrades.specialDamage, upgradeCosts.specialDamage.length),
+                        speed: validUpgradeLevel(savedUpgrades.speed, upgradeCosts.speed.length),
+                        coinBoost: validUpgradeLevel(savedUpgrades.coinBoost, upgradeCosts.coinBoost.length),
+                        xpBoost: validUpgradeLevel(savedUpgrades.xpBoost, upgradeCosts.xpBoost.length),
+                        fireRate: validUpgradeLevel(savedUpgrades.fireRate, upgradeCosts.fireRate.length),
+                        accuracy: validUpgradeLevel(savedUpgrades.accuracy, upgradeCosts.accuracy.length)
+                    }
+                };
+                return loaded;
+            }
+
+            function resetRankSeasonIfNeeded() {
+                const season = currentSeason();
+                if (profile.season === season) return false;
+                profile.season = season;
+                profile.rankPoints = 0;
+                profile.selectedSkin = tankSkins[0].id;
+                profile.selectedSkill = specialSkills[0].id;
+                return true;
+            }
+
+            function saveProfile() {
+                resetRankSeasonIfNeeded();
+                localStorage.setItem(profileStorageKey, JSON.stringify({
+                    level: profile.level,
+                    xp: profile.xp.toString(),
+                    coins: profile.coins,
+                    rankPoints: profile.rankPoints,
+                    season: profile.season,
+                    ownedSkins: profile.ownedSkins,
+                    selectedSkin: profile.selectedSkin,
+                    ownedSkills: profile.ownedSkills,
+                    selectedSkill: profile.selectedSkill,
+                    upgrades: profile.upgrades
+                }));
+            }
+
+            function currentRankIndex() {
+                let index = 0;
+                for (let i = 1; i < rankTiers.length; i++) {
+                    if (profile.rankPoints < rankTiers[i].points) break;
+                    index = i;
+                }
+                return index;
+            }
+
+            function formatXp(value) {
+                const digits = value.toString();
+                if (digits.length > 12) return `${digits[0]}.${digits.slice(1, 4)}e${digits.length - 1}`;
+                return Number(digits).toLocaleString();
+            }
+
+            function updateLobby(messageText) {
+                if (resetRankSeasonIfNeeded()) saveProfile();
+                updateLeaveCooldown();
+                updateTouchSpecialButton();
+                const rankIndex = currentRankIndex();
+                const nextRank = rankTiers[rankIndex + 1];
+                seasonLabel.textContent = `RANKED SEASON · ${profile.season}`;
+                lobbyRank.textContent = rankTiers[rankIndex].name;
+                rankPointsLabel.textContent = nextRank
+                    ? `${profile.rankPoints} / ${nextRank.points} RP`
+                    : `${profile.rankPoints} RP · TOP RANK`;
+                lobbyLevel.textContent = profile.level.toLocaleString();
+                xpProgress.textContent = profile.level >= maxLevel
+                    ? "MAX LEVEL"
+                    : `${formatXp(profile.xp)} / ${formatXp(xpRequired(profile.level))} XP`;
+                lobbyCoins.textContent = profile.coins.toLocaleString();
+                renderWorkshop();
+                if (messageText) lobbyMessage.textContent = messageText;
+            }
+
+            function updateLeaveCooldown() {
+                const secondsRemaining = Math.max(0, Math.ceil((leaveCooldownUntil - Date.now()) / 1000));
+                startMatchButton.disabled = secondsRemaining > 0;
+                if (secondsRemaining !== lastDisplayedCooldown) {
+                    const minutes = Math.floor(secondsRemaining / 60);
+                    const seconds = String(secondsRemaining % 60).padStart(2, "0");
+                    startMatchButton.textContent = secondsRemaining > 0
+                        ? `Play unavailable (${minutes}:${seconds})`
+                        : "Start Match";
+                    lastDisplayedCooldown = secondsRemaining;
+                }
+                if (secondsRemaining === 0 && leaveCooldownUntil > 0) {
+                    leaveCooldownUntil = 0;
+                    localStorage.removeItem(leaveCooldownStorageKey);
+                }
+                return secondsRemaining;
+            }
+
+            function addShopButton(parent, text, disabled, onClick) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "shop-button";
+                button.textContent = text;
+                button.disabled = disabled;
+                button.addEventListener("click", onClick);
+                parent.appendChild(button);
+            }
+
+            function showNotification(message) {
+                clearTimeout(notificationTimeoutId);
+                notification.textContent = message;
+                notification.hidden = false;
+                notificationTimeoutId = setTimeout(() => {
+                    notification.hidden = true;
+                }, 2500);
+            }
+
+            function renderWorkshop() {
+                upgradeShop.textContent = "";
+                for (const key of Object.keys(upgradeCosts)) {
+                    const costs = upgradeCosts[key];
+                    const level = profile.upgrades[key];
+                    const card = document.createElement("div");
+                    card.className = "upgrade-card";
+                    const title = document.createElement("strong");
+                    title.textContent = upgradeLabels[key];
+                    const description = document.createElement("small");
+                    if (key === "damage") description.textContent = `Level ${level}/${costs.length} · ${1 + level} damage per shell.`;
+                    if (key === "health") description.textContent = `Level ${level}/${costs.length} · ${150 + level * 25} maximum HP (+25 each level).`;
+                    if (key === "cannons") description.textContent = `Level ${level}/${costs.length} · ${1 + level} cannon${level ? "s" : ""} fire together.`;
+                    if (key === "specialDamage") description.textContent = `Level ${level}/${costs.length} · +${level} bonus damage for damaging special skills.`;
+                    if (key === "speed") description.textContent = `Level ${level}/${costs.length} · ${100 + level * 10}% movement speed.`;
+                    if (key === "coinBoost") description.textContent = `Level ${level}/${costs.length} · ${1 + level} coin${level ? "s" : ""} per kill.`;
+                    if (key === "xpBoost") description.textContent = `Level ${level}/${costs.length} · ${10 + level * 10} XP per kill.`;
+                    if (key === "fireRate") description.textContent = `Level ${level}/${costs.length} · Fires every ${(0.24 - level * 0.004).toFixed(3)} seconds.`;
+                    if (key === "accuracy") description.textContent = `Level ${level}/${costs.length} · Leads moving targets by ${level * 10}%.`;
+                    card.append(title, description);
+                    if (level >= costs.length) {
+                        addShopButton(card, "MAX LEVEL", true, () => {});
+                    } else {
+                        const cost = costs[level];
+                        addShopButton(card, `Upgrade · ${cost} coins`, false, () => buyUpgrade(key));
+                    }
+                    upgradeShop.appendChild(card);
+                }
+
+                skinShop.textContent = "";
+                for (const skin of tankSkins) {
+                    const card = document.createElement("div");
+                    card.className = "skin-card";
+                    const preview = document.createElement("div");
+                    preview.className = "skin-preview";
+                    preview.style.setProperty("--skin-color", skin.color);
+                    preview.style.setProperty("--track-color", skin.track);
+                    const tankPreview = document.createElement("span");
+                    preview.appendChild(tankPreview);
+                    const title = document.createElement("strong");
+                    title.textContent = skin.name;
+                    const owned = profile.ownedSkins.includes(skin.id);
+                    const selected = profile.selectedSkin === skin.id;
+                    const status = document.createElement("small");
+                    status.textContent = selected ? "Equipped" : owned ? "Owned" : `${skin.price} coins`;
+                    card.append(preview, title, status);
+                    if (selected) {
+                        addShopButton(card, "EQUIPPED", true, () => {});
+                    } else if (owned) {
+                        addShopButton(card, "Equip", false, () => equipSkin(skin.id));
+                    } else {
+                        addShopButton(card, `Buy · ${skin.price} coins`, false, () => buySkin(skin));
+                    }
+                    skinShop.appendChild(card);
+                }
+
+                skillShop.textContent = "";
+                for (const skill of specialSkills) {
+                    const card = document.createElement("div");
+                    card.className = "upgrade-card skill-card";
+                    const title = document.createElement("strong");
+                    title.textContent = skill.name;
+                    const description = document.createElement("small");
+                    description.textContent = skill.description;
+                    const owned = profile.ownedSkills.includes(skill.id);
+                    const selected = profile.selectedSkill === skill.id;
+                    card.append(title, description);
+                    if (selected) {
+                        addShopButton(card, "EQUIPPED", true, () => {});
+                    } else if (owned) {
+                        addShopButton(card, "Equip", false, () => equipSkill(skill.id));
+                    } else {
+                        addShopButton(card, `Buy · ${skill.price} coins`, false, () => buySkill(skill));
+                    }
+                    skillShop.appendChild(card);
+                }
+            }
+
+            function buyUpgrade(key) {
+                const level = profile.upgrades[key];
+                const costs = upgradeCosts[key];
+                if (level >= costs.length) return;
+                const cost = costs[level];
+                if (profile.coins < cost) {
+                    showNotification("Not Enough Coins");
+                    return;
+                }
+                profile.coins -= cost;
+                profile.upgrades[key]++;
+                saveProfile();
+                updateLobby(`${upgradeLabels[key]} upgraded to level ${profile.upgrades[key]}.`);
+            }
+
+            function equipSkin(skinId) {
+                if (!profile.ownedSkins.includes(skinId)) return;
+                profile.selectedSkin = skinId;
+                saveProfile();
+                updateLobby(`${tankSkins.find(skin => skin.id === skinId).name} equipped.`);
+            }
+
+            function buySkin(skin) {
+                if (profile.ownedSkins.includes(skin.id)) {
+                    equipSkin(skin.id);
+                    return;
+                }
+                if (profile.coins < skin.price) {
+                    showNotification("Not Enough Coins");
+                    return;
+                }
+                profile.coins -= skin.price;
+                profile.ownedSkins.push(skin.id);
+                profile.selectedSkin = skin.id;
+                saveProfile();
+                updateLobby(`${skin.name} purchased and equipped.`);
+            }
+
+            function equipSkill(skillId) {
+                if (!profile.ownedSkills.includes(skillId)) return;
+                profile.selectedSkill = skillId;
+                saveProfile();
+                updateLobby(`${specialSkills.find(skill => skill.id === skillId).name} equipped. Press E during a match.`);
+            }
+
+            function buySkill(skill) {
+                if (profile.ownedSkills.includes(skill.id)) {
+                    equipSkill(skill.id);
+                    return;
+                }
+                if (profile.coins < skill.price) {
+                    showNotification("Not Enough Coins");
+                    return;
+                }
+                profile.coins -= skill.price;
+                profile.ownedSkills.push(skill.id);
+                profile.selectedSkill = skill.id;
+                saveProfile();
+                updateLobby(`${skill.name} purchased and equipped.`);
+            }
+
+            function resetSkinsAndSkills() {
+                if (!window.confirm("Reset all purchased skins and special skills? Coins, upgrades, level, XP, and rank will not change.")) return;
+                profile.ownedSkins = [tankSkins[0].id];
+                profile.selectedSkin = tankSkins[0].id;
+                profile.ownedSkills = [specialSkills[0].id];
+                profile.selectedSkill = specialSkills[0].id;
+                saveProfile();
+                updateLobby("Skins and special skills reset.");
+            }
+
+            function addXp(amount) {
+                if (profile.level >= maxLevel) return;
+                profile.xp += amount;
+                while (profile.level < maxLevel && profile.xp >= xpRequired(profile.level)) {
+                    profile.xp -= xpRequired(profile.level);
+                    profile.level++;
+                }
+            }
+
+            function saveKillProgress() {
+                resetRankSeasonIfNeeded();
+                matchKills++;
+                score += 100;
+                const coinReward = 1 + profile.upgrades.coinBoost;
+                const rankPointReward = 5;
+                profile.coins += coinReward;
+                profile.rankPoints += rankPointReward;
+                matchCoinsEarned += coinReward;
+                matchRankPointsEarned += rankPointReward;
+                addXp(BigInt(10 + profile.upgrades.xpBoost * 10));
+                saveProfile();
+                if (mode === "lobby") updateLobby();
+            }
+
+            function startMatch() {
+                if (updateLeaveCooldown() > 0) return;
+                resetRankSeasonIfNeeded();
+                saveProfile();
+                const requestedMap = mapSelect.value === "random"
+                    ? randomMapKeys[Math.floor(Math.random() * randomMapKeys.length)]
+                    : mapSelect.value;
+                currentMap = mapLayouts[requestedMap];
+                arenaWalls = currentMap.walls;
+                grassPatches = currentMap.grass;
+                mapBadge.textContent = `${currentMap.label} map`;
+                const maxHealth = 150 + profile.upgrades.health * 25;
+                player = {
+                    x: worldWidth / 2, y: worldHeight / 2, angle: 0, radius: 19,
+                    speed: 205 * (1 + profile.upgrades.speed * 0.1),
+                    health: maxHealth, maxHealth, cannonCount: 1 + profile.upgrades.cannons, cooldown: 0
+                };
+                playerTarget = null;
+                enemies = [];
+                bullets = [];
+                score = 0;
+                matchKills = 0;
+                matchCoinsEarned = 0;
+                matchRankPointsEarned = 0;
+                mode = "playing";
+                resetAimToAuto();
+                specialCooldown = 0;
+                specialFlash = 0;
+                shieldTimer = 0;
+                camouflageTimer = 0;
+                rapidFireTimer = 0;
+                mines = [];
+                resetJoystick();
+                resetAimJoystick();
+                lobby.hidden = true;
+                matchResult.hidden = true;
+                board.hidden = false;
+                controls.hidden = false;
+                stats.hidden = false;
+                matchSizeControl.hidden = false;
+                document.body.classList.add("match-active");
+                touchControls.hidden = !device.touch;
+                matchSizeInput.value = "100";
+                applyMatchSize();
+                if (device.touch) requestLandscape();
+                spawnEnemies();
+                updateCamera();
+                updateLabels();
+            }
+
+            function spawnEnemies() {
+                const rankIndex = currentRankIndex();
+                const levelLog = Math.min(Math.log2(profile.level), 13.3);
+                const count = 40 + Math.floor(levelLog * 2);
+                const minimumSpacing = 280;
+                const difficulty = 1 + rankIndex * 0.07 + levelLog * 0.05;
+                const enemyBaseHealth = 2 + rankIndex + Math.floor(levelLog / 2);
+                const upgradeCap = Math.min(3, 1 + rankIndex + Math.floor(levelLog / 4));
+                for (let attempt = 0; enemies.length < count && attempt < count * 100; attempt++) {
+                    const x = 50 + Math.random() * (worldWidth - 100);
+                    const y = 50 + Math.random() * (worldHeight - 100);
+                    if (circleHitsWall(x, y, 17) || Math.hypot(x - player.x, y - player.y) < minimumSpacing ||
+                        enemies.some(enemy => Math.hypot(x - enemy.x, y - enemy.y) < minimumSpacing)) continue;
+                    const upgrades = {
+                        damage: Math.floor(Math.random() * (upgradeCap + 1)),
+                        health: Math.floor(Math.random() * (upgradeCap + 1)),
+                        speed: Math.floor(Math.random() * (upgradeCap + 1)),
+                        cannons: Math.random() < 0.3
+                            ? 1 + Math.floor(Math.random() * Math.min(2, upgradeCap))
+                            : 0,
+                        fireRate: Math.floor(Math.random() * (upgradeCap + 1)),
+                        specialDamage: Math.floor(Math.random() * (upgradeCap + 1))
+                    };
+                    const maxHealth = enemyBaseHealth + upgrades.health * 25;
+                    enemies.push({
+                        x, y, angle: Math.random() * Math.PI * 2, radius: 17,
+                        aimVelocityX: 0, aimVelocityY: 0,
+                        speed: (68 + rankIndex * 4 + levelLog * 2) * difficulty * (1 + upgrades.speed * 0.06),
+                        cannonCount: 1 + upgrades.cannons,
+                        damage: 1 + Math.min(2, upgrades.damage + Math.floor(levelLog / 4)),
+                        health: maxHealth, maxHealth,
+                        fireInterval: Math.max(0.55, (1.3 - upgrades.fireRate * 0.1) / difficulty),
+                        specialDamage: upgrades.specialDamage,
+                        specialSkillId: enemySpecialSkills[Math.floor(Math.random() * enemySpecialSkills.length)],
+                        skin: tankSkins[Math.floor(Math.random() * tankSkins.length)],
+                        upgrades,
+                        sightRange: 900 + rankIndex * 50 + levelLog * 15,
+                        cooldown: Math.random() * 1.2,
+                        specialCooldown: Math.max(3, (8 + Math.random() * 4) / difficulty),
+                        specialFlash: 0, shieldTimer: 0, rapidFireTimer: 0,
+                        underFire: 0, stunTimer: 0, coverTarget: null,
+                        target: null, aggroTarget: null, aggroTimer: 0,
+                        playerHunter: Math.random() < 0.3,
+                        thirdParty: Math.random() < 0.3,
+                        turn: Math.random() < 0.5 ? -1 : 1
+                    });
+                }
+            }
+
+            function updateTouchSpecialButton() {
+                if (!profile || !touchSpecial) return;
+                const skill = specialSkills.find(item => item.id === profile.selectedSkill) || specialSkills[0];
+                touchSpecial.textContent = skill.emoji;
+                touchSpecial.setAttribute("aria-label", `Use ${skill.name}`);
+                touchSpecial.title = skill.name;
+            }
+
+            function updateLabels() {
+                healthLabel.textContent = `${Math.max(0, Math.ceil(player.health))} / ${player.maxHealth}`;
+                scoreLabel.textContent = score;
+                enemyCountLabel.textContent = enemies.length;
+                const skill = specialSkills.find(item => item.id === profile.selectedSkill) || specialSkills[0];
+                updateTouchSpecialButton();
+                specialLabel.textContent = specialCooldown > 0
+                    ? `${skill.name} ${Math.ceil(specialCooldown)}s`
+                    : `${skill.name} READY`;
+            }
+
+            function circleHitsWall(x, y, radius) {
+                if (x - radius < 0 || x + radius > worldWidth || y - radius < 0 || y + radius > worldHeight) return true;
+                return arenaWalls.some(wall => {
+                    const nearestX = Math.max(wall.x, Math.min(x, wall.x + wall.w));
+                    const nearestY = Math.max(wall.y, Math.min(y, wall.y + wall.h));
+                    const dx = x - nearestX;
+                    const dy = y - nearestY;
+                    return dx * dx + dy * dy < radius * radius;
+                });
+            }
+
+            function overlapsTank(x, y, radius, except) {
+                if (player !== except && Math.hypot(x - player.x, y - player.y) < radius + player.radius) return true;
+                return enemies.some(enemy => enemy !== except && Math.hypot(x - enemy.x, y - enemy.y) < radius + enemy.radius);
+            }
+
+            function isInGrass(x, y) {
+                return grassPatches.some(patch => {
+                    const dx = (x - (patch.x + patch.w / 2)) / (patch.w / 2);
+                    const dy = (y - (patch.y + patch.h / 2)) / (patch.h / 2);
+                    return dx * dx + dy * dy <= 1;
+                });
+            }
+
+            function isPlayerHidden() {
+                return camouflageTimer > 0 || isInGrass(player.x, player.y);
+            }
+
+            function damageEnemy(enemy, amount, rewardPlayer, attacker = null) {
+                if (enemy.dead) return;
+                enemy.health -= enemy.shieldTimer > 0 ? amount * 0.3 : amount;
+                enemy.underFire = 3;
+                const aggressor = attacker || (rewardPlayer ? player : null);
+                if (aggressor) {
+                    enemy.aggroTarget = aggressor;
+                    enemy.aggroTimer = 8;
+                }
+                if (enemy.health <= 0) {
+                    enemy.dead = true;
+                    if (rewardPlayer) saveKillProgress();
+                }
+            }
+
+            function damagePlayer(amount) {
+                const damage = shieldTimer > 0 ? amount * 0.3 : amount;
+                player.health = Math.max(0, player.health - damage);
+                if (player.health === 0) endMatch(false);
+            }
+
+            function findNearestGrass(tank) {
+                let nearest = null;
+                let nearestDistance = Infinity;
+                for (const patch of grassPatches) {
+                    const point = { x: patch.x + patch.w / 2, y: patch.y + patch.h / 2 };
+                    const distance = Math.hypot(point.x - tank.x, point.y - tank.y);
+                    if (distance < nearestDistance && !circleHitsWall(point.x, point.y, tank.radius) &&
+                        !overlapsTank(point.x, point.y, tank.radius, tank)) {
+                        nearest = point;
+                        nearestDistance = distance;
+                    }
+                }
+                return nearest;
+            }
+
+            function canMoveTo(x, y, tank) {
+                return !circleHitsWall(x, y, tank.radius) && !overlapsTank(x, y, tank.radius, tank);
+            }
+
+            function moveEnemyToward(enemy, targetX, targetY, dt, speed) {
+                const startX = enemy.x;
+                const startY = enemy.y;
+                const distanceBefore = Math.hypot(targetX - startX, targetY - startY);
+                const heading = Math.atan2(targetY - startY, targetX - startX);
+                const step = speed * dt;
+                const offsets = [
+                    0, enemy.turn * Math.PI / 4, -enemy.turn * Math.PI / 4,
+                    enemy.turn * Math.PI / 2, -enemy.turn * Math.PI / 2,
+                    enemy.turn * Math.PI * 3 / 4, -enemy.turn * Math.PI * 3 / 4, Math.PI
+                ];
+                let bestMove = null;
+                let bestScore = -Infinity;
+
+                for (const offset of offsets) {
+                    const angle = heading + offset;
+                    const dx = Math.cos(angle) * step;
+                    const dy = Math.sin(angle) * step;
+                    let nextX = startX;
+                    let nextY = startY;
+                    if (canMoveTo(nextX + dx, nextY, enemy)) nextX += dx;
+                    if (canMoveTo(nextX, nextY + dy, enemy)) nextY += dy;
+                    if (Math.hypot(nextX - startX, nextY - startY) < step * 0.05) continue;
+
+                    const distanceAfter = Math.hypot(targetX - nextX, targetY - nextY);
+                    const score = distanceBefore - distanceAfter + Math.cos(offset) * step * 0.12;
+                    if (score > bestScore) {
+                        bestMove = { x: nextX, y: nextY, offset };
+                        bestScore = score;
+                    }
+                }
+
+                if (!bestMove) {
+                    enemy.aimVelocityX = 0;
+                    enemy.aimVelocityY = 0;
+                    enemy.turn *= -1;
+                    return;
+                }
+                enemy.x = bestMove.x;
+                enemy.y = bestMove.y;
+                enemy.aimVelocityX = dt > 0 ? (bestMove.x - startX) / dt : 0;
+                enemy.aimVelocityY = dt > 0 ? (bestMove.y - startY) / dt : 0;
+                if (bestMove.offset !== 0) enemy.turn = Math.sign(bestMove.offset);
+            }
+
+            function hasClearShot(shooter, target) {
+                const dx = target.x - shooter.x;
+                const dy = target.y - shooter.y;
+                const minX = Math.min(shooter.x, target.x);
+                const maxX = Math.max(shooter.x, target.x);
+                const minY = Math.min(shooter.y, target.y);
+                const maxY = Math.max(shooter.y, target.y);
+                return !arenaWalls.some(wall => {
+                    if (wall.x > maxX + 2 || wall.x + wall.w < minX - 2 ||
+                        wall.y > maxY + 2 || wall.y + wall.h < minY - 2) return false;
+
+                    let near = 0;
+                    let far = 1;
+                    const clip = (p, q) => {
+                        if (p === 0) return q >= 0;
+                        const ratio = q / p;
+                        if (p < 0) {
+                            if (ratio > far) return false;
+                            near = Math.max(near, ratio);
+                        } else {
+                            if (ratio < near) return false;
+                            far = Math.min(far, ratio);
+                        }
+                        return true;
+                    };
+                    return clip(-dx, shooter.x - wall.x - 2) &&
+                        clip(dx, wall.x + wall.w + 2 - shooter.x) &&
+                        clip(-dy, shooter.y - wall.y - 2) &&
+                        clip(dy, wall.y + wall.h + 2 - shooter.y) &&
+                        near <= far;
+                });
+            }
+
+            function enemyCombatStrength(enemy) {
+                return enemy.maxHealth + enemy.damage * 15 + enemy.cannonCount * 20 + enemy.speed * 0.2;
+            }
+
+            function findEnemyFleeDirection(enemy, lowHealth) {
+                const enemyStrength = enemyCombatStrength(enemy);
+                let escapeX = 0;
+                let escapeY = 0;
+                let threatCount = 0;
+                let nearestDistance = Infinity;
+                let nearestEscapeX = 0;
+                let nearestEscapeY = 0;
+                const addThreat = (x, y, strengthWeight) => {
+                    const awayX = enemy.x - x;
+                    const awayY = enemy.y - y;
+                    const distance = Math.hypot(awayX, awayY);
+                    if (distance === 0) return;
+                    if (distance < nearestDistance) {
+                        nearestDistance = distance;
+                        nearestEscapeX = awayX / distance;
+                        nearestEscapeY = awayY / distance;
+                    }
+                    const weight = strengthWeight / distance;
+                    escapeX += awayX / distance * weight;
+                    escapeY += awayY / distance * weight;
+                    threatCount++;
+                };
+                if (lowHealth && !isPlayerHidden()) {
+                    const distance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+                    if (distance <= 450) addThreat(player.x, player.y, 1);
+                }
+
+                for (const other of enemies) {
+                    if (other === enemy || other.dead || isInGrass(other.x, other.y)) continue;
+                    const distance = Math.hypot(other.x - enemy.x, other.y - enemy.y);
+                    const isMuchStronger = enemyCombatStrength(other) > enemyStrength * 1.4;
+                    if (lowHealth && distance <= 450) addThreat(other.x, other.y, 1);
+                    else if (isMuchStronger && distance <= 320) {
+                        addThreat(other.x, other.y, enemyCombatStrength(other) / enemyStrength);
+                    }
+                }
+                if (threatCount === 0) return null;
+                const directionLength = Math.hypot(escapeX, escapeY);
+                return directionLength > 0.0001
+                    ? { x: escapeX / directionLength, y: escapeY / directionLength }
+                    : { x: nearestEscapeX, y: nearestEscapeY };
+            }
+
+            function findThirdPartyTarget(enemy) {
+                if (!enemy.thirdParty) return null;
+                let target = null;
+                let targetScore = Infinity;
+                for (const other of enemies) {
+                    if (other === enemy || other.dead || other.underFire <= 0 ||
+                        !other.aggroTarget || other.aggroTarget === player || other.aggroTarget.dead ||
+                        isInGrass(other.x, other.y)) continue;
+                    const distance = Math.hypot(other.x - enemy.x, other.y - enemy.y);
+                    if (distance > enemy.sightRange) continue;
+                    const score = distance + other.health / other.maxHealth * 100;
+                    if (score < targetScore) {
+                        target = other;
+                        targetScore = score;
+                    }
+                }
+                return target;
+            }
+
+            function findEnemyTarget(enemy) {
+                const sightRange = enemy.sightRange;
+                const aggroTarget = enemy.aggroTarget;
+                if (enemy.aggroTimer > 0 && aggroTarget && !aggroTarget.dead &&
+                    !(aggroTarget === player ? isPlayerHidden() : isInGrass(aggroTarget.x, aggroTarget.y)) &&
+                    Math.hypot(aggroTarget.x - enemy.x, aggroTarget.y - enemy.y) <= sightRange) {
+                    enemy.target = aggroTarget;
+                    return { target: aggroTarget, canSeeTarget: hasClearShot(enemy, aggroTarget) };
+                }
+                const fightTarget = findThirdPartyTarget(enemy);
+                if (fightTarget) {
+                    enemy.target = fightTarget;
+                    return { target: fightTarget, canSeeTarget: hasClearShot(enemy, fightTarget) };
+                }
+                if (enemy.playerHunter && !isPlayerHidden() &&
+                    Math.hypot(player.x - enemy.x, player.y - enemy.y) <= sightRange) {
+                    enemy.target = player;
+                    return { target: player, canSeeTarget: hasClearShot(enemy, player) };
+                }
+                const lockedTarget = enemy.target;
+                if (lockedTarget && !lockedTarget.dead &&
+                    !(lockedTarget === player ? isPlayerHidden() : isInGrass(lockedTarget.x, lockedTarget.y)) &&
+                    Math.hypot(lockedTarget.x - enemy.x, lockedTarget.y - enemy.y) <= sightRange) {
+                    return { target: lockedTarget, canSeeTarget: hasClearShot(enemy, lockedTarget) };
+                }
+
+                let nearestTarget = null;
+                let nearestDistance = Infinity;
+                let visibleTarget = null;
+                let visibleDistance = Infinity;
+
+                if (!isPlayerHidden()) {
+                    const distance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+                    if (distance <= sightRange) {
+                        nearestTarget = player;
+                        nearestDistance = distance;
+                        if (hasClearShot(enemy, player)) {
+                            visibleTarget = player;
+                            visibleDistance = distance;
+                        }
+                    }
+                }
+
+                for (const other of enemies) {
+                    if (other === enemy || other.dead || isInGrass(other.x, other.y)) continue;
+                    const distance = Math.hypot(other.x - enemy.x, other.y - enemy.y);
+                    if (distance > sightRange) continue;
+                    if (distance < nearestDistance) {
+                        nearestTarget = other;
+                        nearestDistance = distance;
+                    }
+                    if (distance < visibleDistance && hasClearShot(enemy, other)) {
+                        visibleTarget = other;
+                        visibleDistance = distance;
+                    }
+                }
+                enemy.target = visibleTarget || nearestTarget;
+                return {
+                    target: enemy.target,
+                    canSeeTarget: enemy.target ? hasClearShot(enemy, enemy.target) : false
+                };
+            }
+
+            function updatePlayerAim() {
+                if (touchAimX !== 0 || touchAimY !== 0) {
+                    player.angle = Math.atan2(touchAimY, touchAimX);
+                    playerTarget = null;
+                    return;
+                }
+                if (mouseAimActive) {
+                    playerTarget = null;
+                    return;
+                }
+                let nearestEnemy = null;
+                let nearestDistance = Infinity;
+                let visibleEnemy = null;
+                let visibleDistance = Infinity;
+                for (const enemy of enemies) {
+                    if (enemy.dead || isInGrass(enemy.x, enemy.y)) continue;
+                    const distance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
+                    if (distance < nearestDistance) {
+                        nearestEnemy = enemy;
+                        nearestDistance = distance;
+                    }
+                    if (distance < visibleDistance && hasClearShot(player, enemy)) {
+                        visibleEnemy = enemy;
+                        visibleDistance = distance;
+                    }
+                }
+                playerTarget = visibleEnemy || nearestEnemy;
+                if (playerTarget) {
+                    const accuracy = profile.upgrades.accuracy / 10;
+                    const velocityX = playerTarget.aimVelocityX || 0;
+                    const velocityY = playerTarget.aimVelocityY || 0;
+                    let interceptTime = Math.hypot(playerTarget.x - player.x, playerTarget.y - player.y) / 440;
+                    for (let iteration = 0; iteration < 3; iteration++) {
+                        const predictedX = playerTarget.x + velocityX * interceptTime;
+                        const predictedY = playerTarget.y + velocityY * interceptTime;
+                        interceptTime = Math.hypot(predictedX - player.x, predictedY - player.y) / 440;
+                    }
+                    const aimX = playerTarget.x + velocityX * interceptTime * accuracy;
+                    const aimY = playerTarget.y + velocityY * interceptTime * accuracy;
+                    player.angle = Math.atan2(aimY - player.y, aimX - player.x);
+                }
+            }
+
+            function resetAimToAuto() {
+                mouseAimActive = false;
+                playerTarget = null;
+                aimModeLabel.textContent = "auto-lock nearest target";
+            }
+
+            function shoot(tank, friendly) {
+                if (tank.cooldown > 0) return;
+                const muzzle = tank.radius + 11;
+                const count = tank.cannonCount || 1;
+                for (let index = 0; index < count; index++) {
+                    const offset = (index - (count - 1) / 2) * 8;
+                    const angle = tank.angle + (index - (count - 1) / 2) * 0.12;
+                    const dx = Math.cos(angle);
+                    const dy = Math.sin(angle);
+                    bullets.push({
+                        x: tank.x + dx * muzzle - dy * offset,
+                        y: tank.y + dy * muzzle + dx * offset,
+                        vx: dx * (friendly ? 440 : 300), vy: dy * (friendly ? 440 : 300),
+                        life: 1.8, friendly, owner: tank,
+                        pierceGrass: friendly ? rapidFireTimer > 0 : tank.rapidFireTimer > 0,
+                        pierce: 0, hitTargets: [],
+                        damage: friendly ? 1 + profile.upgrades.damage : tank.damage || 1
+                    });
+                }
+                tank.cooldown = friendly
+                    ? rapidFireTimer > 0 ? 0.08 : 0.24 - profile.upgrades.fireRate * 0.004
+                    : tank.rapidFireTimer > 0 ? 0.2 : tank.fireInterval + Math.random() * 0.35;
+            }
+
+            function launchSpecialProjectile(angle, speed, damage, pierce) {
+                const dx = Math.cos(angle);
+                const dy = Math.sin(angle);
+                bullets.push({
+                    x: player.x + dx * (player.radius + 12),
+                    y: player.y + dy * (player.radius + 12),
+                    vx: dx * speed, vy: dy * speed, life: 2, friendly: true, owner: player,
+                    damage, special: true, radius: 6, pierce: pierce || 0, hitTargets: []
+                });
+            }
+
+            function useSpecialAttack() {
+                if (mode !== "playing" || specialCooldown > 0) return;
+                const skill = specialSkills.find(item => item.id === profile.selectedSkill) || specialSkills[0];
+                if (skill.id === "repairPulse" && player.health >= player.maxHealth) return;
+                specialCooldown = skill.id === "camouflage"
+                    ? 20
+                    : skill.id === "shield"
+                        ? 15
+                        : skill.id === "rapidFire"
+                            ? 15
+                            : 8;
+                const extraDamage = profile.upgrades.specialDamage;
+                if (skill.id === "shockwave") {
+                    specialFlash = 0.45;
+                    for (const enemy of enemies) {
+                        if (!enemy.dead && Math.hypot(enemy.x - player.x, enemy.y - player.y) <= 280 &&
+                            hasClearShot(player, enemy)) damageEnemy(enemy, 2 + extraDamage, true);
+                    }
+                } else if (skill.id === "rocketVolley") {
+                    for (let index = 0; index < 5; index++) {
+                        launchSpecialProjectile(player.angle + (index - 2) * 0.18, 360, 13 + extraDamage, 0);
+                    }
+                } else if (skill.id === "repairPulse") {
+                    player.health = Math.min(player.maxHealth, player.health + 55);
+                } else if (skill.id === "shield") {
+                    shieldTimer = 8;
+                } else if (skill.id === "emp") {
+                    specialFlash = 0.45;
+                    for (const enemy of enemies) {
+                        if (enemy.dead || Math.hypot(enemy.x - player.x, enemy.y - player.y) > 260 ||
+                            !hasClearShot(player, enemy)) continue;
+                        damageEnemy(enemy, 17 + extraDamage, true);
+                        if (!enemy.dead) enemy.stunTimer = Math.max(enemy.stunTimer, 2.5);
+                    }
+                } else if (skill.id === "minefield") {
+                    for (let index = 0; index < 5; index++) {
+                        const angle = index * Math.PI * 2 / 5;
+                        mines.push({
+                            x: player.x + Math.cos(angle) * 58,
+                            y: player.y + Math.sin(angle) * 58,
+                            radius: 95
+                        });
+                    }
+                } else if (skill.id === "rapidFire") {
+                    rapidFireTimer = 7;
+                } else if (skill.id === "railgun") {
+                    launchSpecialProjectile(player.angle, 700, 20 + extraDamage, 8);
+                } else if (skill.id === "flameWave") {
+                    specialFlash = 0.45;
+                    for (const enemy of enemies) {
+                        if (enemy.dead) continue;
+                        const dx = enemy.x - player.x;
+                        const dy = enemy.y - player.y;
+                        let angle = Math.atan2(dy, dx) - player.angle;
+                        angle = Math.atan2(Math.sin(angle), Math.cos(angle));
+                        if (Math.hypot(dx, dy) <= 310 && Math.abs(angle) <= 0.55 &&
+                            hasClearShot(player, enemy)) damageEnemy(enemy, 23 + extraDamage, true);
+                    }
+                } else if (skill.id === "camouflage") {
+                    camouflageTimer = 10;
+                }
+
+                updateLabels();
+            }
+
+            function useEnemySpecialAttack(enemy) {
+                if (enemy.specialCooldown > 0) return;
+                const activate = () => {
+                    enemy.specialCooldown = Math.max(4, (8 + Math.random() * 4) / (1 + currentRankIndex() * 0.06));
+                    enemy.specialFlash = 0.45;
+                };
+                if (enemy.specialSkillId === "repairPulse") {
+                    if (enemy.health >= enemy.maxHealth ||
+                        (enemy.health > enemy.maxHealth * 0.7 && enemy.underFire <= 0)) return;
+                    activate();
+                    enemy.health = Math.min(enemy.maxHealth, enemy.health + 55);
+                    return;
+                }
+                if (enemy.specialSkillId === "shield") {
+                    if (enemy.underFire <= 0) return;
+                    activate();
+                    enemy.shieldTimer = 4;
+                    return;
+                }
+                if (enemy.specialSkillId === "rapidFire") {
+                    if (!enemy.target || Math.hypot(enemy.target.x - enemy.x, enemy.target.y - enemy.y) > 520) return;
+                    activate();
+                    enemy.rapidFireTimer = 5;
+                    return;
+                }
+                if (enemy.specialSkillId === "railgun") {
+                    const playerDistance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+                    const target = isPlayerHidden() && playerDistance <= 850 ? player : enemy.target;
+                    if (!target || Math.hypot(target.x - enemy.x, target.y - enemy.y) > 850 ||
+                        !hasClearShot(enemy, target)) return;
+                    activate();
+                    const angle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+                    const dx = Math.cos(angle);
+                    const dy = Math.sin(angle);
+                    bullets.push({
+                        x: enemy.x + dx * (enemy.radius + 12),
+                        y: enemy.y + dy * (enemy.radius + 12),
+                        vx: dx * 560, vy: dy * 560, life: 1.8, friendly: false, owner: enemy,
+                        damage: 12 + enemy.specialDamage * 2, special: true, radius: 7, pierce: 0, hitTargets: []
+                    });
+                    return;
+                }
+                if (enemy.specialSkillId === "flameWave") {
+                    const targets = [];
+                    const playerDistance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+                    const waveAngle = isPlayerHidden() && playerDistance <= 320
+                        ? Math.atan2(player.y - enemy.y, player.x - enemy.x)
+                        : enemy.angle;
+                    const isInWave = target => {
+                        const dx = target.x - enemy.x;
+                        const dy = target.y - enemy.y;
+                        let angle = Math.atan2(dy, dx) - waveAngle;
+                        angle = Math.atan2(Math.sin(angle), Math.cos(angle));
+                        return Math.hypot(dx, dy) <= 320 && Math.abs(angle) <= 0.7 &&
+                            hasClearShot(enemy, target);
+                    };
+                    if (isInWave(player)) targets.push(player);
+                    for (const other of enemies) {
+                        if (other !== enemy && !other.dead && isInWave(other)) {
+                            targets.push(other);
+                        }
+                    }
+                    if (targets.length === 0) return;
+                    activate();
+                    for (const target of targets) {
+                        if (target === player) {
+                            damagePlayer(15 + enemy.specialDamage * 2);
+                            if (mode !== "playing") return;
+                        } else {
+                            damageEnemy(target, 2 + enemy.specialDamage, false, enemy);
+                        }
+                    }
+                    return;
+                }
+
+                const radius = 280;
+                const targets = [];
+                if (Math.hypot(player.x - enemy.x, player.y - enemy.y) <= radius &&
+                    hasClearShot(enemy, player)) targets.push(player);
+                for (const other of enemies) {
+                    if (other !== enemy && !other.dead &&
+                        Math.hypot(other.x - enemy.x, other.y - enemy.y) <= radius &&
+                        hasClearShot(enemy, other)) targets.push(other);
+                }
+
+                if (targets.length === 0) return;
+                activate();
+                for (const target of targets) {
+                    if (target === player) {
+                        damagePlayer(enemy.specialSkillId === "emp" ? 15 + enemy.specialDamage * 2 : 25 + enemy.specialDamage * 2);
+                        if (mode !== "playing") return;
+                    } else {
+                        damageEnemy(target, 2 + enemy.specialDamage, false, enemy);
+                        if (enemy.specialSkillId === "emp" && !target.dead) {
+                            target.stunTimer = Math.max(target.stunTimer, 1.5);
+                        }
+                    }
+                }
+            }
+
+            function endMatch(won, wasLeft = false) {
+                if (mode !== "playing") return;
+                if (wasLeft) {
+                    leaveCooldownUntil = Date.now() + 5 * 1000;
+                    localStorage.setItem(leaveCooldownStorageKey, String(leaveCooldownUntil));
+                    updateLeaveCooldown();
+                } else if (!wasLeft) {
+                    leaveCooldownUntil = 0;
+                    localStorage.removeItem(leaveCooldownStorageKey);
+                    updateLeaveCooldown();
+                }
+                mode = "lobby";
+                resetRankSeasonIfNeeded();
+                const xpReward = won && profile.level < maxLevel
+                    ? 200n << BigInt(profile.level - 1)
+                    : 0n;
+                if (won) {
+                    profile.rankPoints += 60;
+                    profile.coins += 30;
+                    matchRankPointsEarned += 60;
+                    matchCoinsEarned += 30;
+                    if (xpReward > 0n) addXp(xpReward);
+                }
+                saveProfile();
+                board.hidden = true;
+                controls.hidden = true;
+                stats.hidden = true;
+                matchSizeControl.hidden = true;
+                board.style.removeProperty("width");
+                board.style.removeProperty("height");
+                document.body.classList.remove("match-active");
+                touchControls.hidden = true;
+                unlockOrientationAndFullscreen();
+                resetJoystick();
+                resetAimJoystick();
+                leaveConfirm.hidden = true;
+                keys.clear();
+                const result = wasLeft ? "Match left" : won ? "You Win!" : "Match over";
+                const rewardSummary = `+${matchRankPointsEarned} RP · +${matchCoinsEarned} coins${won && xpReward > 0n ? ` · +${formatXp(xpReward)} XP` : ""}`;
+                const summary = `${result} · ${matchKills} kills · ${rewardSummary}`;
+                updateLobby(summary);
+                if (!wasLeft) {
+                    matchResultTitle.textContent = won ? "You Win!" : "Match Over";
+                    retryMatchButton.textContent = won ? "Start New Match" : "Retry";
+                    matchResultMessage.textContent = summary;
+                    matchResult.hidden = false;
+                    lobby.hidden = true;
+                    retryMatchButton.focus();
+                } else {
+                    matchResult.hidden = true;
+                    lobby.hidden = false;
+                }
+            }
+
+            function requestLeaveMatch() {
+                if (mode !== "playing") return;
+                leaveConfirm.hidden = false;
+                stayMatchButton.focus();
+            }
+
+            function cancelLeaveMatch() {
+                if (leaveConfirm.hidden) return;
+                leaveConfirm.hidden = true;
+                resetAimToAuto();
+                leaveMatchButton.focus();
+            }
+
+            function updateCamera() {
+                camera.x = Math.max(0, Math.min(worldWidth - width, player.x - width / 2));
+                camera.y = Math.max(0, Math.min(worldHeight - height, player.y - height / 2));
+            }
+
+            function update(dt) {
+                if (mode !== "playing") return;
+                player.cooldown = Math.max(0, player.cooldown - dt);
+                specialCooldown = Math.max(0, specialCooldown - dt);
+                specialFlash = Math.max(0, specialFlash - dt);
+                shieldTimer = Math.max(0, shieldTimer - dt);
+                camouflageTimer = Math.max(0, camouflageTimer - dt);
+                rapidFireTimer = Math.max(0, rapidFireTimer - dt);
+                player.health = Math.min(player.maxHealth, player.health + dt);
+
+                let moveX = 0;
+                let moveY = 0;
+                if (keys.has("w")) moveY--;
+                if (keys.has("s")) moveY++;
+                if (keys.has("a")) moveX--;
+                if (keys.has("d")) moveX++;
+                moveX += touchMoveX;
+                moveY += touchMoveY;
+                updatePlayerAim();
+                if (moveX || moveY) {
+                    const length = Math.hypot(moveX, moveY);
+                    moveX /= length;
+                    moveY /= length;
+                    const x = player.x + moveX * player.speed * dt;
+                    const y = player.y + moveY * player.speed * dt;
+                    if (canMoveTo(x, player.y, player)) player.x = x;
+                    if (canMoveTo(player.x, y, player)) player.y = y;
+                }
+                if (keys.has(" ") || keys.has("mousedown")) shoot(player, true);
+
+                for (const enemy of enemies) {
+                    if (enemy.dead) continue;
+                    enemy.aimVelocityX = 0;
+                    enemy.aimVelocityY = 0;
+                    enemy.cooldown -= dt;
+                    enemy.specialCooldown = Math.max(0, enemy.specialCooldown - dt);
+                    enemy.specialFlash = Math.max(0, enemy.specialFlash - dt);
+                    enemy.shieldTimer = Math.max(0, enemy.shieldTimer - dt);
+                    enemy.rapidFireTimer = Math.max(0, enemy.rapidFireTimer - dt);
+                    enemy.underFire = Math.max(0, enemy.underFire - dt);
+                    enemy.stunTimer = Math.max(0, enemy.stunTimer - dt);
+                    enemy.aggroTimer = Math.max(0, enemy.aggroTimer - dt);
+                    if (enemy.aggroTimer === 0) enemy.aggroTarget = null;
+                    enemy.health = Math.min(enemy.maxHealth, enemy.health + dt);
+                    if (enemy.stunTimer > 0) continue;
+                    const { target, canSeeTarget } = findEnemyTarget(enemy);
+                    const distance = target ? Math.hypot(target.x - enemy.x, target.y - enemy.y) : Infinity;
+                    if (target) enemy.angle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+
+                    const lowHealth = enemy.health <= enemy.maxHealth * 0.3;
+                    const fleeDirection = findEnemyFleeDirection(enemy, lowHealth);
+                    const inGrass = isInGrass(enemy.x, enemy.y);
+                    const needsCover = (enemy.health <= 1 || enemy.underFire > 0) && !inGrass;
+                    if (inGrass || !needsCover) enemy.coverTarget = null;
+                    if (needsCover && !enemy.coverTarget) enemy.coverTarget = findNearestGrass(enemy);
+                    const cover = enemy.coverTarget;
+                    if (fleeDirection) {
+                        enemy.coverTarget = null;
+                        const fleeAngle = Math.atan2(fleeDirection.y, fleeDirection.x);
+                        moveEnemyToward(
+                            enemy,
+                            enemy.x + Math.cos(fleeAngle) * 260,
+                            enemy.y + Math.sin(fleeAngle) * 260,
+                            dt,
+                            enemy.speed * (lowHealth ? 1.15 : 0.9)
+                        );
+                    } else if (cover) {
+                        const coverDistance = Math.hypot(cover.x - enemy.x, cover.y - enemy.y);
+                        if (coverDistance > 30) {
+                            moveEnemyToward(enemy, cover.x, cover.y, dt, enemy.speed);
+                        } else enemy.coverTarget = null;
+                    } else if (target && distance > 220) {
+                        moveEnemyToward(enemy, target.x, target.y, dt, enemy.speed);
+                    } else if (target && distance < 170) {
+                        const retreatDistance = 150;
+                        const retreatX = enemy.x - Math.cos(enemy.angle) * retreatDistance;
+                        const retreatY = enemy.y - Math.sin(enemy.angle) * retreatDistance;
+                        moveEnemyToward(enemy, retreatX, retreatY, dt, enemy.speed * 0.6);
+                    } else if (target) {
+                        const strafeAngle = enemy.angle + enemy.turn * Math.PI / 2;
+                        moveEnemyToward(
+                            enemy,
+                            enemy.x + Math.cos(strafeAngle) * 120,
+                            enemy.y + Math.sin(strafeAngle) * 120,
+                            dt,
+                            enemy.speed * 0.5
+                        );
+                    } else if (!target) {
+                        enemy.angle += enemy.turn * dt * 0.5;
+                        const wanderDistance = 200;
+                        moveEnemyToward(
+                            enemy,
+                            enemy.x + Math.cos(enemy.angle) * wanderDistance,
+                            enemy.y + Math.sin(enemy.angle) * wanderDistance,
+                            dt,
+                            enemy.speed * 0.7
+                        );
+                    }
+                    if (target && distance < 520 && canSeeTarget) shoot(enemy, false);
+                    useEnemySpecialAttack(enemy);
+                    if (mode !== "playing") return;
+                }
+
+                const triggeredMines = [];
+                for (let mineIndex = mines.length - 1; mineIndex >= 0; mineIndex--) {
+                    const mine = mines[mineIndex];
+                    let triggered = false;
+                    for (const enemy of enemies) {
+                        if (!enemy.dead &&
+                            Math.hypot(enemy.x - mine.x, enemy.y - mine.y) <= mine.radius) {
+                            damageEnemy(enemy, 4 + profile.upgrades.specialDamage, true);
+                            triggered = true;
+                            triggeredMines.push(mineIndex);
+                            break;
+                        }
+                    }
+                    if (triggered) continue;
+                }
+                if (triggeredMines.length) {
+                    mines = mines.filter((_, mineIndex) => !triggeredMines.includes(mineIndex));
+                }
+
+                for (const bullet of bullets) {
+                    bullet.x += bullet.vx * dt;
+                    bullet.y += bullet.vy * dt;
+                    bullet.life -= dt;
+                    const bulletRadius = bullet.radius || 4;
+                    if (circleHitsWall(bullet.x, bullet.y, bulletRadius)) {
+                        bullet.life = 0;
+                        continue;
+                    }
+                    if (bullet.friendly) {
+                        for (const enemy of enemies) {
+                            if (!enemy.dead && !bullet.hitTargets.includes(enemy) &&
+                                (bullet.special || bullet.pierceGrass || !isInGrass(enemy.x, enemy.y)) &&
+                                Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y) < enemy.radius + bulletRadius) {
+                                if (bullet.pierce > 0) {
+                                    bullet.pierce--;
+                                    bullet.hitTargets.push(enemy);
+                                } else {
+                                    bullet.life = 0;
+                                }
+                                damageEnemy(enemy, bullet.damage, true);
+                                break;
+                            }
+                        }
+                    } else {
+                        let hitEnemy = false;
+                        for (const enemy of enemies) {
+                            if (enemy !== bullet.owner && !enemy.dead &&
+                                (bullet.special || bullet.pierceGrass || !isInGrass(enemy.x, enemy.y)) &&
+                                Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y) < enemy.radius + bulletRadius) {
+                                bullet.life = 0;
+                                damageEnemy(enemy, bullet.damage, false, bullet.owner);
+                                hitEnemy = true;
+                                break;
+                            }
+                        }
+                        if (!hitEnemy && (bullet.special || bullet.pierceGrass || !isPlayerHidden()) &&
+                            Math.hypot(bullet.x - player.x, bullet.y - player.y) < player.radius + bulletRadius) {
+                            bullet.life = 0;
+                            damagePlayer(bullet.special ? bullet.damage : 10);
+                            if (mode !== "playing") return;
+                        }
+                    }
+                }
+                bullets = bullets.filter(bullet => bullet.life > 0);
+                enemies = enemies.filter(enemy => !enemy.dead);
+
+                if (enemies.length === 0) {
+                    endMatch(true);
+                    return;
+                }
+                updateLabels();
+                updateCamera();
+            }
+
+            function drawTank(tank, color, trackColor, cannonCount) {
+                ctx.save();
+                ctx.translate(tank.x, tank.y);
+                ctx.rotate(tank.angle);
+                ctx.fillStyle = trackColor;
+                ctx.fillRect(-tank.radius, -tank.radius - 3, tank.radius * 2, 6);
+                ctx.fillRect(-tank.radius, tank.radius - 3, tank.radius * 2, 6);
+                ctx.fillStyle = color;
+                ctx.fillRect(-tank.radius + 3, -tank.radius + 3, tank.radius * 2 - 6, tank.radius * 2 - 6);
+                ctx.fillStyle = "#182019";
+                const barrels = cannonCount || 1;
+                for (let index = 0; index < barrels; index++) {
+                    const offset = (index - (barrels - 1) / 2) * 8;
+                    ctx.fillRect(0, offset - 2.5, tank.radius + 13, 5);
+                }
+                ctx.beginPath();
+                ctx.arc(0, 0, tank.radius * 0.48, 0, Math.PI * 2);
+                ctx.fillStyle = color;
+                ctx.fill();
+                ctx.restore();
+            }
+
+            function drawMapDetails() {
+                if (currentMap.id === "town") {
+                    ctx.fillStyle = "#414746";
+                    ctx.fillRect(worldWidth / 2 - 100, 0, 200, worldHeight);
+                    ctx.fillRect(0, worldHeight / 2 - 100, worldWidth, 200);
+                    ctx.strokeStyle = "#d6c77a";
+                    ctx.lineWidth = 4;
+                    ctx.setLineDash([28, 28]);
+                    ctx.beginPath();
+                    ctx.moveTo(worldWidth / 2, 0);
+                    ctx.lineTo(worldWidth / 2, worldHeight);
+                    ctx.moveTo(0, worldHeight / 2);
+                    ctx.lineTo(worldWidth, worldHeight / 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                } else if (currentMap.id === "openArena") {
+                    ctx.strokeStyle = "#d8e5c355";
+                    ctx.lineWidth = 6;
+                    ctx.beginPath();
+                    ctx.arc(worldWidth / 2, worldHeight / 2, 230, 0, Math.PI * 2);
+                    ctx.moveTo(worldWidth / 2, 0);
+                    ctx.lineTo(worldWidth / 2, worldHeight);
+                    ctx.stroke();
+                } else if (currentMap.id === "desert") {
+                    ctx.strokeStyle = "#f4dba533";
+                    ctx.lineWidth = 5;
+                    for (let x = 300; x < worldWidth; x += 720) {
+                        for (let y = 240; y < worldHeight; y += 680) {
+                            ctx.beginPath();
+                            ctx.ellipse(x, y, 150, 70, -0.25, 0, Math.PI * 2);
+                            ctx.stroke();
+                        }
+                    }
+                }
+            }
+
+            function drawObstacle(wall) {
+                if (wall.type === "rock") {
+                    ctx.fillStyle = "#80613f";
+                    ctx.beginPath();
+                    ctx.ellipse(wall.x + wall.w / 2, wall.y + wall.h / 2, wall.w / 2, wall.h / 2, -0.12, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = "#b69768";
+                    ctx.beginPath();
+                    ctx.ellipse(wall.x + wall.w * 0.43, wall.y + wall.h * 0.38, wall.w * 0.32, wall.h * 0.25, -0.12, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (wall.type === "tree") {
+                    ctx.fillStyle = "#493c2b";
+                    ctx.fillRect(wall.x + wall.w * 0.38, wall.y + wall.h * 0.42, wall.w * 0.24, wall.h * 0.55);
+                    ctx.fillStyle = "#1c3925";
+                    ctx.beginPath();
+                    ctx.arc(wall.x + wall.w / 2, wall.y + wall.h * 0.43, wall.w * 0.52, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = "#397143";
+                    ctx.beginPath();
+                    ctx.arc(wall.x + wall.w * 0.43, wall.y + wall.h * 0.38, wall.w * 0.35, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = "#343837";
+                    ctx.fillRect(wall.x + 5, wall.y + 7, wall.w, wall.h);
+                    ctx.fillStyle = "#858b88";
+                    ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+                    ctx.fillStyle = "#aeb3ae";
+                    ctx.fillRect(wall.x + 5, wall.y + 5, wall.w - 10, 12);
+                    ctx.fillStyle = "#434d50";
+                    for (let x = wall.x + 18; x < wall.x + wall.w - 14; x += 48) {
+                        for (let y = wall.y + 35; y < wall.y + wall.h - 18; y += 48) {
+                            ctx.fillRect(x, y, 20, 24);
+                        }
+                    }
+                }
+            }
+
+            function drawGrass(patch) {
+                const centerX = patch.x + patch.w / 2;
+                const centerY = patch.y + patch.h / 2;
+                ctx.fillStyle = "#193923";
+                ctx.beginPath();
+                ctx.ellipse(centerX, centerY, patch.w / 2, patch.h / 2, 0, 0, Math.PI * 2);
+                ctx.fill();
+                for (let x = patch.x + 12; x < patch.x + patch.w - 8; x += 24) {
+                    for (let y = patch.y + 10; y < patch.y + patch.h - 6; y += 20) {
+                        const dx = (x - centerX) / (patch.w / 2);
+                        const dy = (y - centerY) / (patch.h / 2);
+                        if (dx * dx + dy * dy > 0.82) continue;
+                        ctx.fillStyle = (x + y) % 3 === 0 ? "#426b37" : "#31552f";
+                        ctx.beginPath();
+                        ctx.ellipse(x, y, 13, 9, -0.3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+
+            function draw() {
+                if (mode !== "playing") return;
+                ctx.fillStyle = currentMap.ground;
+                ctx.fillRect(0, 0, width, height);
+                ctx.save();
+                ctx.translate(-camera.x, -camera.y);
+                ctx.strokeStyle = currentMap.grid;
+                ctx.lineWidth = 1;
+                const firstGridX = Math.floor(camera.x / 40) * 40;
+                const firstGridY = Math.floor(camera.y / 40) * 40;
+                for (let x = firstGridX; x <= camera.x + width; x += 40) {
+                    ctx.beginPath(); ctx.moveTo(x, camera.y); ctx.lineTo(x, camera.y + height); ctx.stroke();
+                }
+                for (let y = firstGridY; y <= camera.y + height; y += 40) {
+                    ctx.beginPath(); ctx.moveTo(camera.x, y); ctx.lineTo(camera.x + width, y); ctx.stroke();
+                }
+                drawMapDetails();
+                ctx.strokeStyle = "#a9be7a";
+                ctx.lineWidth = 8;
+                ctx.strokeRect(0, 0, worldWidth, worldHeight);
+
+                for (const patch of grassPatches) {
+                    if (patch.x + patch.w < camera.x || patch.x > camera.x + width ||
+                        patch.y + patch.h < camera.y || patch.y > camera.y + height) continue;
+                    drawGrass(patch);
+                }
+
+                for (const wall of arenaWalls) {
+                    if (wall.x + wall.w < camera.x || wall.x > camera.x + width ||
+                        wall.y + wall.h < camera.y || wall.y > camera.y + height) continue;
+                    drawObstacle(wall);
+                }
+
+                const hidden = isPlayerHidden();
+                for (const mine of mines) {
+                    ctx.fillStyle = "#e5bd58";
+                    ctx.beginPath();
+                    ctx.arc(mine.x, mine.y, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = "#372b16";
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+                ctx.save();
+                ctx.globalAlpha = hidden ? 0.35 : 1;
+                const skin = tankSkins.find(item => item.id === profile.selectedSkin) || tankSkins[0];
+                drawTank(player, skin.color, skin.track, player.cannonCount);
+                ctx.restore();
+                for (const enemy of enemies) {
+                    ctx.save();
+                    ctx.globalAlpha = isInGrass(enemy.x, enemy.y) ? 0.35 : 1;
+                    drawTank(enemy, enemy.skin.color, enemy.skin.track, enemy.cannonCount);
+                    ctx.restore();
+                    if (enemy.health < enemy.maxHealth) {
+                        const barWidth = 34;
+                        const barX = enemy.x - barWidth / 2;
+                        const barY = enemy.y - enemy.radius - 11;
+                        ctx.fillStyle = "#182019";
+                        ctx.fillRect(barX, barY, barWidth, 5);
+                        ctx.fillStyle = "#c9ef74";
+                        ctx.fillRect(barX, barY, barWidth * enemy.health / enemy.maxHealth, 5);
+                    }
+                    if (enemy.shieldTimer > 0) {
+                        ctx.strokeStyle = "#64d9ff";
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.arc(enemy.x, enemy.y, 30, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                    if (enemy.specialFlash > 0) {
+                        const progress = 1 - enemy.specialFlash / 0.45;
+                        ctx.save();
+                        ctx.globalAlpha = 1 - progress;
+                        ctx.strokeStyle = "#ff9b69";
+                        ctx.lineWidth = 5;
+                        ctx.beginPath();
+                        ctx.arc(enemy.x, enemy.y, 280 * progress, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                }
+                if (!mouseAimActive && playerTarget && !playerTarget.dead) {
+                    ctx.save();
+                    ctx.strokeStyle = "#f5f4b4";
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([5, 4]);
+                    ctx.beginPath();
+                    ctx.arc(playerTarget.x, playerTarget.y, playerTarget.radius + 8, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                for (const bullet of bullets) {
+                    ctx.beginPath();
+                    ctx.arc(bullet.x, bullet.y, bullet.radius || 4, 0, Math.PI * 2);
+                    ctx.fillStyle = bullet.special ? "#f5ae42" : bullet.friendly ? "#f5f4b4" : "#ff9b69";
+                    ctx.shadowColor = ctx.fillStyle;
+                    ctx.shadowBlur = 9;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+
+                if (specialFlash > 0) {
+                    const progress = 1 - specialFlash / 0.45;
+                    ctx.save();
+                    ctx.globalAlpha = 1 - progress;
+                    ctx.strokeStyle = "#d8ff83";
+                    ctx.lineWidth = 6;
+                    ctx.beginPath();
+                    ctx.arc(player.x, player.y, 280 * progress, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                if (shieldTimer > 0) {
+                    ctx.strokeStyle = "#64d9ff";
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.arc(player.x, player.y, 31, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+                if (hidden) {
+                    ctx.fillStyle = "#c9ef74";
+                    ctx.font = "bold 13px Trebuchet MS, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.fillText(camouflageTimer > 0 ? "CAMOUFLAGED" : "HIDDEN IN GRASS",
+                        player.x - camera.x, player.y - camera.y - 28);
+                }
+            }
+
+            function detectDevice() {
+                const ua = navigator.userAgent || "";
+                const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+                const touchCapable = coarsePointer || navigator.maxTouchPoints > 0;
+                const tabletUa = /iPad|Tablet|Nexus 7|Nexus 9|Silk/i.test(ua);
+                const mobileUa = /Android|iPhone|iPod|Mobile/i.test(ua);
+                const tablet = tabletUa || (touchCapable && window.innerWidth >= 768);
+                const mobile = !tablet && (mobileUa || (touchCapable && window.innerWidth < 768));
+
+                let type = "laptop-pc";
+                let label = "Laptop / PC";
+                if (tablet) {
+                    type = "tablet";
+                    label = "Tablet";
+                } else if (mobile) {
+                    type = "mobile";
+                    label = "Mobile";
+                }
+
+                document.documentElement.dataset.device = type;
+                deviceBadge.textContent = `${label} controls`;
+                return { type, touch: touchCapable && type !== "laptop-pc" };
+            }
+
+            let device = detectDevice();
+
+            function updateOrientationNotice() {
+                const portrait = window.matchMedia("(orientation: portrait)").matches;
+                orientationNotice.hidden = !(device.touch && portrait);
+            }
+
+            function requestLandscape() {
+                if (!device.touch) return;
+                const enterFullscreen = document.documentElement.requestFullscreen
+                    || document.documentElement.webkitRequestFullscreen;
+                if (enterFullscreen) {
+                    Promise.resolve(enterFullscreen.call(document.documentElement)).catch(() => {});
+                }
+                const orientation = screen.orientation || screen;
+                if (orientation && orientation.lock) {
+                    Promise.resolve(orientation.lock("landscape")).catch(() => {
+                        if (orientation.lock) orientation.lock("landscape-primary").catch(() => {});
+                    });
+                }
+            }
+
+            function unlockOrientationAndFullscreen() {
+                if (screen.orientation && screen.orientation.unlock) {
+                    screen.orientation.unlock();
+                }
+                if (document.fullscreenElement && document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                }
+            }
+
+            function resetJoystick() {
+                joystickPointerId = null;
+                touchMoveX = 0;
+                touchMoveY = 0;
+                joystickKnob.style.transform = "translate(-50%, -50%)";
+            }
+
+            function resetAimJoystick() {
+                aimJoystickPointerId = null;
+                touchAimX = 0;
+                touchAimY = 0;
+                keys.delete("mousedown");
+                aimJoystickKnob.style.transform = "translate(-50%, -50%)";
+            }
+
+            function applyMatchSize() {
+                if (mode !== "playing") return;
+                const percent = Math.max(50, Math.min(100, Number(matchSizeInput.value) || 100));
+                const viewportWidth = window.innerWidth;
+                const viewportHeight = window.innerHeight;
+                const landscapeMobile = device.touch && window.matchMedia("(orientation: landscape)").matches;
+                const maxWidth = landscapeMobile
+                    ? Math.min(viewportWidth, viewportHeight * 1.6)
+                    : Math.min(1200, viewportWidth - 24, (viewportHeight - 110) * 1.6);
+                const sizedWidth = Math.max(1, maxWidth * percent / 100);
+                board.style.width = `${sizedWidth}px`;
+                board.style.height = `${sizedWidth / 1.6}px`;
+                matchSizeValue.textContent = `${percent}%`;
+            }
+
+            function updateJoystick(event) {
+                const rect = joystick.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+                const maxDistance = rect.width * 0.34;
+                let dx = event.clientX - centerX;
+                let dy = event.clientY - centerY;
+                const distance = Math.hypot(dx, dy);
+                if (distance > maxDistance) {
+                    dx = dx / distance * maxDistance;
+                    dy = dy / distance * maxDistance;
+                }
+                joystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+                touchMoveX = dx / maxDistance;
+                touchMoveY = dy / maxDistance;
+            }
+
+            function updateAimJoystick(event) {
+                const rect = aimJoystick.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+                const maxDistance = rect.width * 0.34;
+                let dx = event.clientX - centerX;
+                let dy = event.clientY - centerY;
+                const distance = Math.hypot(dx, dy);
+                if (distance > maxDistance) {
+                    dx = dx / distance * maxDistance;
+                    dy = dy / distance * maxDistance;
+                }
+                aimJoystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+                touchAimX = dx / maxDistance;
+                touchAimY = dy / maxDistance;
+            }
+
+            function frame(time) {
+                const dt = Math.min((time - lastTime) / 1000 || 0, 0.033);
+                lastTime = time;
+                updateLeaveCooldown();
+                if (resetRankSeasonIfNeeded()) {
+                    saveProfile();
+                    if (mode === "lobby") updateLobby();
+                }
+                update(dt);
+                draw();
+                requestAnimationFrame(frame);
+            }
+
+            function aimWithMouse(event) {
+                if (!mouseAimActive) return;
+                const rect = canvas.getBoundingClientRect();
+                const x = camera.x + (event.clientX - rect.left) * width / rect.width;
+                const y = camera.y + (event.clientY - rect.top) * height / rect.height;
+                player.angle = Math.atan2(y - player.y, x - player.x);
+            }
+
+            window.addEventListener("keydown", event => {
+                const key = event.key.toLowerCase();
+                if (key === "escape" && !leaveConfirm.hidden) {
+                    cancelLeaveMatch();
+                    return;
+                }
+                if (mode === "lobby") {
+                    if (key === "enter") startMatch();
+                    return;
+                }
+                if (key === " ") event.preventDefault();
+                keys.add(key);
+                if (key === "e" && !event.repeat) useSpecialAttack();
+                if (key === "m" && !event.repeat) {
+                    mouseAimActive = !mouseAimActive;
+                    playerTarget = null;
+                    aimModeLabel.textContent = mouseAimActive ? "mouse aim" : "auto-lock nearest target";
+                }
+                if (key === "t") resetAimToAuto();
+            });
+            window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
+            window.addEventListener("blur", () => {
+                keys.clear();
+                if (mode === "playing") resetAimToAuto();
+            });
+            window.addEventListener("focus", () => {
+                if (mode === "playing") resetAimToAuto();
+            });
+            document.addEventListener("visibilitychange", () => {
+                if (document.hidden && mode === "playing") {
+                    keys.clear();
+                    resetAimToAuto();
+                }
+            });
+            canvas.addEventListener("pointermove", aimWithMouse);
+            canvas.addEventListener("pointerdown", event => {
+                aimWithMouse(event);
+                keys.add("mousedown");
+                shoot(player, true);
+                canvas.setPointerCapture(event.pointerId);
+            });
+            canvas.addEventListener("pointerup", () => keys.delete("mousedown"));
+            canvas.addEventListener("pointercancel", () => keys.delete("mousedown"));
+            joystick.addEventListener("pointerdown", event => {
+                joystickPointerId = event.pointerId;
+                joystick.setPointerCapture(event.pointerId);
+                updateJoystick(event);
+            });
+            joystick.addEventListener("pointermove", event => {
+                if (event.pointerId === joystickPointerId) updateJoystick(event);
+            });
+            const releaseJoystick = event => {
+                if (event.pointerId === joystickPointerId) resetJoystick();
+            };
+            joystick.addEventListener("pointerup", releaseJoystick);
+            joystick.addEventListener("pointercancel", releaseJoystick);
+            aimJoystick.addEventListener("pointerdown", event => {
+                event.preventDefault();
+                if (aimJoystickPointerId !== null) return;
+                aimJoystickPointerId = event.pointerId;
+                aimJoystick.setPointerCapture(event.pointerId);
+                updateAimJoystick(event);
+                keys.add("mousedown");
+                shoot(player, true);
+            });
+            aimJoystick.addEventListener("pointermove", event => {
+                if (event.pointerId === aimJoystickPointerId) updateAimJoystick(event);
+            });
+            const releaseAimJoystick = event => {
+                if (event.pointerId === aimJoystickPointerId) resetAimJoystick();
+            };
+            aimJoystick.addEventListener("pointerup", releaseAimJoystick);
+            aimJoystick.addEventListener("pointercancel", releaseAimJoystick);
+            touchSpecial.addEventListener("pointerdown", event => {
+                event.preventDefault();
+                useSpecialAttack();
+            });
+            document.addEventListener("contextmenu", event => {
+                if (mode === "playing" || event.target.closest("button, canvas")) event.preventDefault();
+            });
+            document.addEventListener("selectstart", event => {
+                if (mode === "playing") event.preventDefault();
+            });
+            document.addEventListener("dragstart", event => event.preventDefault());
+            document.addEventListener("copy", event => {
+                event.preventDefault();
+                showNotification("Unable to copy code");
+            });
+            document.addEventListener("cut", event => {
+                event.preventDefault();
+                showNotification("Unable to copy code");
+            });
+            document.addEventListener("contextmenu", event => {
+                event.preventDefault();
+                showNotification("Unable to copy code");
+            });
+            document.addEventListener("keydown", event => {
+                const key = event.key.toLowerCase();
+                const modifier = event.ctrlKey || event.metaKey;
+
+                if ((modifier && ["a", "c", "x", "s", "u", "p"].includes(key)) ||
+                    event.key === "F12" ||
+                    (event.ctrlKey && event.shiftKey && ["i", "j", "c"].includes(key))) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    showNotification("Unable to copy code");
+                }
+            }, true);
+            window.addEventListener("orientationchange", () => {
+                updateOrientationNotice();
+                if (mode === "playing" && device.touch) requestLandscape();
+            });
+            window.addEventListener("resize", () => {
+                device = detectDevice();
+                touchControls.hidden = mode !== "playing" || !device.touch;
+                updateOrientationNotice();
+                applyMatchSize();
+            });
+            matchSizeInput.addEventListener("input", applyMatchSize);
+            document.getElementById("startMatch").addEventListener("click", startMatch);
+            document.getElementById("resetShop").addEventListener("click", resetSkinsAndSkills);
+            retryMatchButton.addEventListener("click", startMatch);
+            returnToLobbyButton.addEventListener("click", () => {
+                matchResult.hidden = true;
+                lobby.hidden = false;
+                updateLobby(matchResultMessage.textContent);
+                startMatchButton.focus();
+            });
+            leaveMatchButton.addEventListener("click", requestLeaveMatch);
+            stayMatchButton.addEventListener("click", cancelLeaveMatch);
+            document.getElementById("confirmLeaveMatch").addEventListener("click", () => endMatch(false, true));
+
+            profile = loadProfile();
+            updateLobby();
+            updateOrientationNotice();
+            requestAnimationFrame(frame);
+        })();
+    </script>
+</body>
+</html>
